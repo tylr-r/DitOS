@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>UV-5R Mini · Radio simulator</title>
+<link rel="stylesheet" href="/ui_sim.css">
+<script defer src="/ui_sim.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 14v4M9.5 8v16M16 2v28M22.5 10v12M29 14v4"/></svg>UV-5R Mini<span>Simulator</span></div>
+  <nav>
+    <span class="status" id="status" role="status">Starting</span>
+    <button data-open="guide" aria-label="Controls and shortcuts"><i data-icon="keyboard"></i><span>Controls</span></button>
+    <button data-open="reset" aria-label="Restart simulator"><i data-icon="restart"></i><span>Restart</span></button>
+  </nav>
+</header>
+<main>
+  <section class="desk" aria-label="Emulated handheld radio">
+    <div class="unit">
+      <div class="aerial"></div><div class="lens"></div><div class="knob"></div>
+      <div class="sidekeys">
+        <button class="talk" data-ptt="a" aria-label="Hold to talk on A">A</button>
+        <button class="talk" data-ptt="b" aria-label="Hold to talk on B">B</button>
+      </div>
+      <div class="body">
+        <div class="maker"><span class="led"></span><b>BAOFENG</b></div>
+        <div class="bezel">
+          <canvas width="128" height="128" id="lcd" aria-label="Radio display"></canvas>
+          <div id="boot">Starting radio…</div>
+        </div>
+        <div class="keys" id="keys"></div>
+
+      </div>
+    </div>
+  </section>
+  <section class="panel" aria-label="Simulator controls">
+    <div class="tuning">
+      <div class="tabs">
+        <button id="memTab" aria-pressed="true"><i data-icon="list"></i>Channels</button>
+        <button id="manualTab" aria-pressed="false"><i data-icon="dial"></i>Manual tuning</button>
+      </div>
+      <div id="memories" aria-label="Saved channels"><div id="list"></div>
+        <p id="empty" hidden>No channels loaded. Use Manual tuning to enter a frequency.</p>
+      </div>
+      <form id="manual" hidden>
+        <label for="freq">Frequency in MHz</label>
+        <div class="field"><input id="freq" inputmode="decimal" placeholder="146.52000" autocomplete="off" required><button class="primary">Tune</button></div>
+        <p id="range">18 to 660 MHz or 840 to 1300 MHz</p>
+        <div class="duo"><button type="button" data-step="DOWN"><i data-icon="minus"></i>Step down</button><button type="button" data-step="UP"><i data-icon="plus"></i>Step up</button></div>
+      </form>
+    </div>
+    <form class="tuning" id="bandControls" hidden>
+      <div class="row"><h2>Spectrum scan</h2><span id="bandStatus"></span></div>
+      <div class="bounds">
+        <label>From · MHz<input inputmode="decimal" id="fromMHz" required></label>
+        <label>To · MHz<input inputmode="decimal" id="toMHz" required></label>
+        <label>Step<select id="bandStep"><option value="0">5 kHz</option><option value="1">12.5 kHz</option><option value="2">25 kHz</option></select></label>
+      </div>
+      <button class="primary" id="runBand">Scan range</button>
+      <div id="bandHistory"><strong>Detected · MHz</strong><div id="bandMarks">No signals yet</div></div>
+    </form>
+    <div class="instruments" hidden>
+      <button id="scan"><i data-icon="scan"></i><span>Smart scan</span></button>
+      <button id="spectrum"><i data-icon="spectrum"></i>Spectrum</button>
+      <button id="graph"><i data-icon="graph"></i>Signal graph</button>
+    </div>
+    <div class="block reception">
+      <div class="row"><h2>Incoming signal</h2>
+        <label class="duration"><select id="duration" aria-label="Signal duration"><option value="3000">3 seconds</option><option value="200">Quick burst</option><option value="10000">10 seconds</option><option value="30000">30 seconds</option><option value="0">Continuous</option></select><i data-icon="down"></i></label>
+      </div>
+      <div id="sourceLabel" hidden><label for="source">Send to</label><select id="source"></select>
+        <input id="bandTarget" aria-label="Simulated signal in MHz" inputmode="decimal" hidden>
+        <select id="kind" aria-label="Signal type"><option value="voice">Voice</option><option value="static">Static</option></select>
+      </div>
+      <p id="rxInfo">Simulate a call, then check Activity for its duration.</p>
+      <div class="duo"><button id="signal" class="primary"><i data-icon="wave"></i><span>Simulate signal</span></button><button id="history"><i data-icon="history"></i>Activity</button></div>
+    </div>
+    <div class="block travel">
+      <div class="row"><h2>Radio controls</h2><button class="link" data-open="tools">More tools<i data-icon="right"></i></button></div>
+      <div class="trio">
+        <button id="home"><i data-icon="home"></i>Home</button>
+        <button data-key="MENU"><i data-icon="menu"></i><span id="menuLabel">Menu</span></button>
+        <button data-key="EXIT"><i data-icon="back"></i>Back</button>
+      </div>
+      <div class="trio" id="navigation" hidden>
+        <button data-key="UP"><i data-icon="up"></i><span>Up</span></button>
+        <button data-key="DOWN"><i data-icon="down"></i><span>Down</span></button>
+        <button id="clearLog" data-key="0" hidden>Clear log</button>
+        <button id="alternate" data-key="1" hidden>Span</button>
+      </div>
+      <div class="duo" id="settings" hidden>
+        <button data-key="5">Squelch</button><button data-key="6">All settings</button>
+      </div>
+      <div class="guide" id="hint" aria-live="polite">Select a channel to tune the radio.</div>
+    </div>
+  </section>
+</main>
+<dialog id="guide">
+  <div class="row"><h2>Controls &amp; shortcuts</h2><button data-close aria-label="Close"><i data-icon="x"></i></button></div>
+  <p>Only the simulator changes. No real radio is connected.</p>
+  <p>Quick Menu opens with Menu on the radio. Pick a numbered row or use the rocker and Menu. All settings opens the full menu.</p>
+  <p>Smart scan checks for replies more often for 12 seconds, then gives busy channels more visits. Three quick bursts close together or 20 seconds of steady, noisy FM audio trigger a one-minute pause. Compare Voice and Static on Pine Ridge for 30 seconds each. Clear skips ends the pause. In Spectrum, set the range and step, then click Scan range. The top trace scrolls with the receiver. The waterfall covers the entire range. Gold marks show previous signals and the green cursor shows the current frequency. Signal graph tracks the current frequency.</p>
+  <div id="shortcuts"></div>
+  <p>RX ONLY means the channel cannot transmit. The green RX timer shows how long the receiver has been open, including any noise. After a signal ends, a time next to the channel shows how long ago it was heard. The red triangle means the demo has no radio calibration.</p>
+</dialog>
+<dialog id="tools">
+  <div class="row"><h2>More tools</h2><button data-close aria-label="Close"><i data-icon="x"></i></button></div>
+  <div class="toolgrid">
+    <button data-key="AB">Switch A/B</button><button data-key="VM">Channel / VFO</button>
+    <button data-key="EQ">Side key (=)</button><button data-key="LAMP">Cycle light</button><button id="save">Save LCD image</button>
+  </div>
+  <label for="battery">Simulated battery</label>
+  <select id="battery"><option value="" disabled selected>Set battery level</option><option value="755">Full · 8.2 V</option><option value="680">Normal · 7.4 V</option><option value="570">Low · 6.2 V</option></select>
+  <form id="tones">
+    <label for="digits">Play incoming keypad tones (DTMF)</label>
+    <div class="field"><input id="digits" placeholder="123#" maxlength="16" required pattern="[0-9a-dA-D*#]+" title="Use digits, A to D, * or #"><button>Play</button></div>
+  </form>
+  <details><summary>Developer console</summary>
+    <pre id="log"></pre>
+    <form id="console" class="field"><input id="line" placeholder="Simulator command" aria-label="Simulator command" autocomplete="off"><button>Run</button></form>
+  </details>
+</dialog>
+<dialog id="reset">
+  <h2>Restart the simulator?</h2>
+  <p>Restore the starting channels and settings. This clears the simulated reception history.</p>
+  <div class="duo"><button data-close>Cancel</button><button class="primary" id="restart">Restart</button></div>
+</dialog>
+</body>
+</html>

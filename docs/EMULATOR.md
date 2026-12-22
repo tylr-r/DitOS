@@ -32,10 +32,9 @@ The whole set of emulator tests takes many minutes: run the slow ones once, side
 
 ## The screen and keys in a browser
 
-`emu/ui_sim.py` runs `boot_chain.py --serve --lcd` on `build/fw` and serves a page on 127.0.0.1:8765 with the 128x128 screen,
-the 20 keys, PTT-A and PTT-B, a switch for a received signal, a line for any serve command (`BATT 540`, `DTMF 123`, bytes for
-the cable) and what the radio prints. The computer's keyboard works too: digits, `*`, `#`, the arrows, Enter (MENU), Escape
-(EXIT), A, V, L, `=`, and the space bar held for PTT-A.
+`emu/ui_sim.py` runs `boot_chain.py --serve --lcd --ui-state` on `build/fw` and serves the radio display and keypad at http://127.0.0.1:8765. **Channels** lists the starting memories from `--ext FILE`. **Manual tuning** accepts MHz. **Simulate signal** opens a timed or continuous signal. **Restart** reloads the starting image and discards changes.
+
+**Controls** lists keyboard shortcuts. **More tools** includes battery level, DTMF tones, an LCD image download and the developer console. The console accepts commands such as `RX 1 3000` for a three-second signal, `RX 1` for continuous reception and `RX 0` to stop. The emulator times each signal independently of the browser.
 
     python emu/ui_sim.py --isa ../pi32v2-isa --tools <pi32v2-llvm>/bin [--speed 1] [--port 8765] [--calib]
 

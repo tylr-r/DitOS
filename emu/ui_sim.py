@@ -14,9 +14,11 @@ for 60 key reads.
 """
 import argparse
 import collections
+import contextlib
 import http.server
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -26,129 +28,36 @@ import webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-PAGE = r"""<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UV-5R Mini emulator</title>
-<style>
-  :root { color-scheme: dark; }
-  body { margin: 0; font: 14px system-ui, sans-serif; background: #15171a; color: #ddd;
-         display: flex; gap: 24px; padding: 24px; align-items: flex-start; flex-wrap: wrap; }
-  .radio { background: #26292e; border-radius: 18px; padding: 18px; display: grid; gap: 14px;
-           grid-template-columns: auto auto; box-shadow: 0 4px 20px #0008; }
-  .side { display: flex; flex-direction: column; gap: 8px; padding-top: 30px; }
-  .front { display: flex; flex-direction: column; gap: 14px; align-items: center; }
-  canvas { width: 384px; height: 384px; image-rendering: pixelated; background: #000;
-           border: 6px solid #0b0c0e; border-radius: 6px; }
-  .keys { display: grid; grid-template-columns: repeat(4, 88px); gap: 8px; }
-  button { background: #3a3e45; color: #eee; border: 0; border-radius: 8px; height: 40px;
-           font: 600 14px system-ui, sans-serif; cursor: pointer; }
-  button:hover { background: #474c54; }
-  button.on, button:active { background: #2f6fd6; }
-  .ptt { width: 64px; height: 70px; background: #4a3a3a; }
-  .num { font-size: 18px; }
-  .panel { flex: 1; min-width: 320px; display: flex; flex-direction: column; gap: 10px; }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  input { background: #222; color: #eee; border: 1px solid #444; border-radius: 6px; padding: 8px; flex: 1; }
-  pre { background: #0e0f11; padding: 10px; border-radius: 8px; height: 360px; overflow: auto; margin: 0;
-        font: 12px ui-monospace, monospace; white-space: pre-wrap; }
-  .muted { color: #888; }
-</style></head><body>
-<div class="radio">
-  <div class="side">
-    <button class="ptt" id="ptta" title="Space">PTT A</button>
-    <button class="ptt" id="pttb">PTT B</button>
-  </div>
-  <div class="front">
-    <canvas id="lcd" width="128" height="128"></canvas>
-    <div class="keys" id="keys"></div>
-  </div>
-</div>
-<div class="panel">
-  <div class="row">
-    <button id="rx" style="padding:0 14px">Signal: off</button>
-    <span class="muted" id="stat">starting</span>
-  </div>
-  <div class="row">
-    <input id="line" placeholder="a command line: KEY 5, RX 1, BATT 540, DTMF 123, or bytes for the cable">
-    <button id="send" style="padding:0 14px">Send</button>
-  </div>
-  <pre id="log"></pre>
-</div>
-<script>
-const KEYS = [
-  ['MENU', 5, 'Enter'], ['▲', 6, 'ArrowUp'], ['▼', 7, 'ArrowDown'], ['EXIT', 8, 'Escape'],
-  ['A/B', 3, 'a'], ['V/M', 2, 'v'], ['LAMP', 4, 'l'], ['=', 0, '='],
-  ['1', 9, '1'], ['2', 10, '2'], ['3', 11, '3'], ['*', 12, '*'],
-  ['4', 13, '4'], ['5', 14, '5'], ['6', 15, '6'], ['0', 16, '0'],
-  ['7', 17, '7'], ['8', 18, '8'], ['9', 19, '9'], ['#', 20, '#'],
-];
-const byKey = {Backspace: 8};
-const cmd = c => fetch('/cmd', {method: 'POST', body: c});
-const pad = document.getElementById('keys');
-for (const [label, code, k] of KEYS) {
-  const b = document.createElement('button');
-  b.textContent = label;
-  if (/^[0-9*#]$/.test(label)) b.className = 'num';
-  b.title = k.length === 1 ? k.toUpperCase() : k;
-  b.onclick = () => cmd('KEY ' + code);
-  pad.appendChild(b);
-  byKey[k] = code;
-}
-let ptt = {a: false, b: false};
-const sendPtt = () => cmd('PTT ' + ((ptt.a ? 'a' : '') + (ptt.b ? 'b' : '') || '-'));
-for (const w of ['a', 'b']) {
-  const b = document.getElementById('ptt' + w);
-  const set = v => { if (ptt[w] !== v) { ptt[w] = v; b.classList.toggle('on', v); sendPtt(); } };
-  b.onpointerdown = () => set(true);
-  b.onpointerup = b.onpointerleave = () => set(false);
-}
-let rx = false;
-document.getElementById('rx').onclick = e => {
-  rx = !rx; e.target.textContent = 'Signal: ' + (rx ? 'on' : 'off'); e.target.classList.toggle('on', rx);
-  cmd('RX ' + (rx ? 1 : 0));
-};
-const line = document.getElementById('line');
-const sendLine = () => { if (line.value) { cmd(line.value); line.value = ''; } };
-document.getElementById('send').onclick = sendLine;
-line.onkeydown = e => { if (e.key === 'Enter') sendLine(); e.stopPropagation(); };
-document.onkeydown = e => {
-  if (e.key === ' ') { if (!e.repeat) document.getElementById('ptta').onpointerdown(); e.preventDefault(); return; }
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (k in byKey && !e.repeat) { cmd('KEY ' + byKey[k]); e.preventDefault(); }
-};
-document.onkeyup = e => { if (e.key === ' ') document.getElementById('ptta').onpointerup(); };
+ASSETS = {'/': ('ui_sim.html', 'text/html'), '/ui_sim.css': ('ui_sim.css', 'text/css'),
+          '/ui_sim.js': ('ui_sim.js', 'text/javascript')}
 
-const ctx = document.getElementById('lcd').getContext('2d');
-const img = ctx.createImageData(128, 128);
-let frame = -1, logAt = 0;
-const logEl = document.getElementById('log'), stat = document.getElementById('stat');
-async function poll() {
-  try {
-    const s = await (await fetch('/state?log=' + logAt)).json();
-    stat.textContent = s.running ? 'emulated ' + (s.ms / 1000).toFixed(1) + ' s' : 'stopped';
-    if (s.log.length) {
-      logEl.textContent += s.log.join('\n') + '\n';
-      logAt = s.logAt;
-      logEl.scrollTop = logEl.scrollHeight;
+
+def memories(argv):
+    """Read the initial channel names and BCD frequencies from the supplied emulator image."""
+    if '--ext' not in argv:
+        return []
+    with open(argv[argv.index('--ext') + 1], 'rb') as f:
+        data = f.read(999 * 32)
+    result = []
+    for offset in range(0, len(data) - 31, 32):
+        row = data[offset:offset + 32]
+        digits = row[:4][::-1].hex()
+        if digits.isdecimal() and int(digits):
+            name = row[20:].split(b'\xff')[0].split(b'\0')[0].decode('ascii', 'replace').strip()
+            result.append(dict(id=offset // 32 + 1, name=name, freq=int(digits)))
+    return result
+
+
+def valid_command(line):
+    # Leave firmware monitor commands alone. Validate operands parsed by the Python emulator.
+    patterns = {
+        'KEY': r'[0-9]+', 'KEYLATER': r'[0-9]+', 'SWITCH': r'[0-9]+',
+        'PTT': r'(?:a|b|ab|-)(?: +[0-9]+)?', 'RX': r'[0-9]+(?: +[0-9]+(?: +(?:voice|static))?)?',
+        'BATT': r'[0-9]+(?: +[0-9]+ +[0-9]+)?', 'DTMF': r'[0-9ABCD*#]+',
+        'UART': r'(?:[0-9a-fA-F]{2} *)+', 'FSK': r'(?:[0-9a-fA-F]{2} *)+',
     }
-    if (s.frame !== frame) {
-      const px = new Uint8Array(await (await fetch('/frame')).arrayBuffer());
-      for (let i = 0; i < 128 * 128; i++) {
-        const c = px[2 * i] << 8 | px[2 * i + 1];
-        img.data[4 * i] = (c >> 11) * 255 / 31;
-        img.data[4 * i + 1] = (c >> 5 & 63) * 255 / 63;
-        img.data[4 * i + 2] = (c & 31) * 255 / 31;
-        img.data[4 * i + 3] = 255;
-      }
-      ctx.putImageData(img, 0, 0);
-      frame = s.frame;
-    }
-  } catch (e) { stat.textContent = 'no emulator'; }
-  setTimeout(poll, 50);
-}
-poll();
-</script></body></html>
-"""
+    command, _, args = line.partition(' ')
+    return command not in patterns or re.fullmatch(patterns[command], args.strip()) is not None
 
 
 class Emu:
@@ -157,13 +66,26 @@ class Emu:
 
     def __init__(self, argv, speed):
         self.cmds = collections.deque()
+        self.radio = {}
+        self.generation = time.monotonic_ns() // 1000
         self.frame, self.frame_id, self.ms = bytes(128 * 128 * 2), 0, 0
-        self.log, self.lock = [], threading.Lock()
+        self.log, self.lock = collections.deque(maxlen=200), threading.Lock()
+        self.log_count = 0
         self.speed = speed
-        self.proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'boot_chain.py'), '--serve', '--lcd'] + argv,
+        self.proc = subprocess.Popen([sys.executable, os.path.join(HERE, 'boot_chain.py'), '--serve', '--lcd', '--ui-state'] + argv,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
                                      encoding='latin1')
-        threading.Thread(target=self.run, daemon=True).start()
+        self.worker = threading.Thread(target=self.run, daemon=True)
+        self.worker.start()
+
+    def close(self):
+        self.proc.kill()
+        self.proc.wait()
+        self.worker.join()
+        # A command can still be buffered if the child stopped during a redraw.
+        with contextlib.suppress(BrokenPipeError):
+            self.proc.stdin.close()
+        self.proc.stdout.close()
 
     def send(self, line):
         self.cmds.append(line.replace('\n', ' ').strip())
@@ -184,6 +106,8 @@ class Emu:
                     p.stdin.flush()
                 except (BrokenPipeError, OSError):
                     break
+            elif line.startswith('#ui '):
+                self.radio = json.loads(line[4:])
             elif line.startswith('#lcd '):
                 _, ms, data = line.split(' ', 2)
                 self.ms = int(ms)
@@ -202,8 +126,10 @@ class Emu:
             else:
                 with self.lock:
                     self.log.append(line.rstrip('\n'))
+                    self.log_count += 1
         with self.lock:
             self.log.append('(the emulator stopped, code %s)' % p.wait())
+            self.log_count += 1
 
 
 def main():
@@ -212,6 +138,8 @@ def main():
     ap.add_argument('--speed', type=float, default=1.0, help='emulated seconds per second; 0 for as fast as it goes')
     ap.add_argument('--no-open', action='store_true', help='do not open the browser')
     a, rest = ap.parse_known_args()
+    channels = memories(rest)
+    restart_lock = threading.Lock()
     emu = Emu(rest, a.speed)
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -240,8 +168,12 @@ def main():
             if not self.local():
                 return
             path, _, query = self.path.partition('?')
-            if path == '/':
-                self.reply(PAGE.encode(), 'text/html; charset=utf-8')
+            if path in ASSETS:
+                filename, mime = ASSETS[path]
+                with open(os.path.join(HERE, filename), 'rb') as f:
+                    self.reply(f.read(), mime + '; charset=utf-8')
+            elif path == '/channels':
+                self.reply(json.dumps(channels).encode(), 'application/json')
             elif path == '/frame':
                 self.reply(emu.frame, 'application/octet-stream')
             elif path == '/state':
@@ -249,22 +181,33 @@ def main():
                     at = int(query.split('=')[1]) if query.startswith('log=') else 0
                 except ValueError:
                     at = 0
-                with emu.lock:
-                    log = emu.log[at:]
-                    n = len(emu.log)
-                self.reply(json.dumps({'frame': emu.frame_id, 'ms': emu.ms, 'log': log, 'logAt': n,
-                                       'running': emu.proc.poll() is None}).encode(), 'application/json')
+                current = emu
+                with current.lock:
+                    n = current.log_count
+                    log = list(current.log)[max(0, at - n + len(current.log)):] if at != n else []
+                self.reply(json.dumps({'frame': current.frame_id, 'ms': current.ms, 'log': log, 'logAt': n,
+                                       'radio': current.radio, 'generation': current.generation,
+                                       'running': current.proc.poll() is None}).encode(), 'application/json')
             else:
                 self.send_error(404)
 
         def do_POST(self):
             if not self.local():
                 return
-            if self.path == '/cmd':
+            nonlocal emu
+            if self.path == '/restart':
+                with restart_lock:
+                    emu.close()
+                    emu = Emu(rest, a.speed)
+                self.reply(b'ok', 'text/plain')
+            elif self.path == '/cmd':
                 n = int(self.headers.get('Content-Length', 0))
                 line = self.rfile.read(min(n, 4096)).decode('latin1')
-                if line.lstrip().upper().startswith('EXT'):      # writes a file: from boot_chain's own stdin only
+                if '\r' in line or '\n' in line or line.lstrip().upper().startswith('EXT'):      # writes a file: from boot_chain's own stdin only
                     self.send_error(403)
+                    return
+                if not valid_command(line.strip()):
+                    self.send_error(400)
                     return
                 emu.send(line)
                 self.reply(b'ok', 'text/plain')
@@ -282,8 +225,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        emu.proc.kill()
-        emu.proc.wait()
+        emu.close()
 
 
 if __name__ == '__main__':
