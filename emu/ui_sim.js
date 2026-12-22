@@ -135,13 +135,26 @@ function renderChannels(data) {
   showManual(!channels.length);
 }
 
-const bandSteps = [500, 1250, 2500];
+const bandSteps = [500, 1250, 2500, 625, 1000];
+const bandNames = ['Airband', '2 Meter', 'Marine', 'VHF', '70 cm', 'GMRS'];
 let bandSession = '';
 function renderBand(visible) {
   const b = radio.band;
   $('.panel > div.tuning').hidden = visible;
   $('#bandControls').hidden = !visible;
   if (!visible) { bandSession = ''; return; }
+  const picker = b.edit === 3;
+  $('#bandPlan').hidden = !b.plans || !!b.edit;
+  $('#planEditor').hidden = !picker;
+  $('#startBands').textContent = b.mode ? 'Stop scan' : 'Scan bands';
+  $('#bandControls .bounds').hidden = !!(b.plans && (b.mode || b.edit));
+  $('#runBand').hidden = !!(b.plans && (b.mode || b.edit));
+  $('#bandHistory').hidden = !!b.edit;
+  if (picker) {
+    write($('#planStep'), 'Step · ' + bandSteps[b.steps[b.choice]] / 100 + ' kHz');
+    write($('#planMode'), b.adaptive ? 'Adaptive' : 'Full sweep');
+    $('#planCustom').hidden = b.choice < 6;
+  }
   const session = [state.generation, b.lo, b.hi, b.zoom, !!b.mode].join('/');
   if (session !== bandSession) {
     $('#fromMHz').value = mhz(b.lo);
@@ -155,7 +168,9 @@ function renderBand(visible) {
   for (const el of document.querySelectorAll('.bounds input,.bounds select')) el.disabled = !!(b.mode || b.edit);
   $('#runBand').disabled = !!b.edit;
   write($('#runBand'), b.mode ? 'Stop range scan' : b.edit ? 'Entering limits…' : 'Scan range');
-  write($('#bandStatus'), b.mode ? mhz(b.cursor) + ' MHz' : b.edit ? 'Set limits' : 'Manual view');
+  const title = b.multi ? [...bandNames, ...b.custom][b.index] : '';
+  write($('#bandStatus'), picker ? 'Choose bands' : b.edit === 4 ? 'Name the band' : b.edit ? 'Set limits' :
+    b.mode ? [title, mhz(b.cursor)].filter(Boolean).join(' · ') : 'Manual view');
   write($('#bandMarks'), b.marks.length ? b.marks.map(mhz).join(' · ') : 'No signals yet');
 }
 
@@ -186,9 +201,9 @@ $('#bandControls').onsubmit = event => {
   const digits = f => String(f / 100000).replace('.', '*');
   run(async () => {
     for (let i = (zoom - b.zoom + 3) % 3; i; i--) await press('1');
-    if (lo === b.lo && hi === b.hi) await press('2');
+    if (!b.plans && lo === b.lo && hi === b.hi) await press('2');
     else {
-      await press('3');
+      await press(b.plans ? '4' : '3');
       if (radio.band.edit !== 1) throw new Error('Range entry unavailable. Check the radio screen.');
       await press(...digits(lo), 'MENU');
       if (radio.band.edit !== 2) throw new Error('Check the lower frequency.');
@@ -218,7 +233,9 @@ function hint() {
   if (radio.scanning) return radio.holding ? 'Keep stays here. Skip moves past this signal.' :
     radio.smart ? 'Busy channels get extra checks. Back cancels.' : 'Scanning frequencies. Back restores your starting frequency.';
   if (radio.screen === 3 && radio.quick === 3) {
-    if (radio.band.mode) return 'Gold marks show past signals. The green cursor tracks the sweep.';
+    if (radio.band.edit === 3) return 'Up and Down choose a row. Toggle includes it. Step changes just that band. Adaptive rechecks recent signals. Full sweep checks each frequency once.';
+    if (radio.band.edit === 4) return 'Use the keypad letters. Star deletes, # switches to digits, and Confirm keeps the name.';
+    if (radio.band.mode) return 'Gold marks show past signals. The cursor tracks progress through this band.';
     if (radio.band.edit) return 'Enter MHz with * for the decimal. Menu confirms each limit.';
     return 'Set a range to scan, or use Pan and Span to explore manually.';
   }
@@ -300,8 +317,11 @@ function render(status) {
   const ab = keys.get('AB').b;
   ab.title = radio.browser ? 'Browse channels (A)' + (radio.details ? ' · Hold for details (Shift+A)' : '') : 'Switch sides (A)';
   ab.setAttribute('aria-label', ab.title);
-  write($('#menuLabel'), browsing ? 'Tune' : details ? 'Done' : band && radio.band.edit ? 'Confirm' : band || graph ? (radio.frozen ? 'Resume' : 'Hold') :
+  write($('#menuLabel'), browsing ? 'Tune' : details ? 'Done' : band && radio.band.edit === 3 ? 'Toggle' : band && radio.band.edit ? 'Confirm' : band || graph ? (radio.frozen ? 'Resume' : 'Hold') :
     scanning ? 'Keep' : radio.screen || radio.entry ? 'Select' : 'Menu');
+  // In the picker the physical Exit key commits. The browser's Back button
+  // should cancel, just like Discard edits.
+  $('#back').dataset.key = band && radio.band.edit === 3 ? '*' : 'EXIT';
   if (radio.screen !== 3) activity = false;
   if (radio.screen === 3 && radio.quick === 1) activity = true;
   $('#navigation').hidden = details || (!radio.screen && !scanning);
@@ -309,12 +329,12 @@ function render(status) {
   for (const key of ['UP', 'DOWN']) {
     const b = $('#navigation [data-key=' + key + ']');
     b.hidden = graph || sweeping;
-    write(b.querySelector('span'), (band ? 'Pan ' : '') + (key === 'UP' ? 'Up' : 'Down'));
+    write(b.querySelector('span'), (band && !radio.band.edit ? 'Pan ' : '') + (key === 'UP' ? 'Up' : 'Down'));
   }
-  $('#clearLog').hidden = !(activity || band || graph || scanning);
+  $('#clearLog').hidden = (band && !!radio.band.edit) || !(activity || band || graph || scanning);
   $('#clearLog').disabled = sweeping ? !radio.band.listening : !!scanning && !radio.holding;
   write($('#clearLog'), scanning || sweeping ? 'Skip' : band ? 'Center' : graph ? 'Reset graph' : 'Clear log');
-  $('#alternate').hidden = !(band || scanning);
+  $('#alternate').hidden = (band && !!radio.band.edit) || !(band || scanning);
   write($('#alternate'), band && !sweeping ? 'Span' : 'Clear skips');
   write($('#hint'), error || message || hint());
   $('#hint').classList.toggle('error', !!error);
@@ -412,7 +432,7 @@ async function press(...names) {
 async function home() {
   for (let i = 0; i < 8; i++) {
     if (!radio.screen && !radio.entry && !radio.function && !radio.scanning) return;
-    await press('EXIT');
+    await press(radio.screen === 3 && radio.quick === 3 && radio.band.edit === 3 ? '*' : 'EXIT');
   }
   throw new Error('Close the current screen with Back or restart the simulator.');
 }

@@ -362,16 +362,27 @@
       <div class="set-top"><p id="smsg" class="msg" aria-live="polite"></p>
         <button id="s-again" type="button" disabled>Read again</button></div>
       <div id="s-find" hidden>
-        <p class="small">Changes to settings apply immediately. Pictures and fonts have separate upload buttons.</p>
+        <p class="small">Most changes apply immediately. Scan bands, pictures and fonts have separate save buttons.</p>
         <div class="actions">
           <input id="s-filter" type="search" aria-label="Find a radio setting" placeholder="Find a setting">
           <button type="button" id="s-keys">Buttons</button>
           <button type="button" id="s-all">All settings</button>
+          <button type="button" id="s-bands" hidden>Scan bands</button>
           <button type="button" id="s-picture">Startup picture</button>
           <button type="button" id="s-fonts">Fonts</button>
         </div>
         <p id="s-empty" class="small" hidden>No matching settings.</p>
       </div>
+      <form id="band-form" hidden>
+        <h3 class="sub-h">Spectrum Scan</h3>
+        <p class="small">Select the bands to sweep. Each frequency is checked once per pass. Adaptive also revisits recent signals. Stop scanning and return to Home before saving.</p>
+        <label class="set-ctl">Mode <select id="band-mode"><option value="adaptive">Adaptive</option><option value="full">Full sweep</option></select></label>
+        <div id="band-rows"></div>
+        <div class="actions"><button id="band-save" type="submit">Save bands</button>
+          <button id="band-cancel" type="button">Cancel</button>
+          <span id="band-msg" class="msg" role="status"></span>
+        </div>
+      </form>
       <div id="s-rows"></div>
       <div id="boot" hidden>
         <h3 class="sub-h">Power-on picture</h3>

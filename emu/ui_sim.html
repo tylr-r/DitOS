@@ -54,6 +54,21 @@
     </div>
     <form class="tuning" id="bandControls" hidden>
       <div class="row"><h2>Spectrum scan</h2><span id="bandStatus"></span></div>
+      <div class="duo" id="bandPlan" hidden>
+        <button type="button" data-key="2" id="startBands">Scan bands</button>
+        <button type="button" data-key="3">Choose bands</button>
+      </div>
+      <div id="planEditor" hidden>
+        <div class="duo">
+          <button type="button" data-key="1" id="planStep">Step</button>
+          <button type="button" data-key="2" id="planMode">Adaptive</button>
+        </div>
+        <button type="button" data-key="3" id="planCustom">Edit custom band</button>
+        <div class="duo">
+          <button type="button" class="primary" data-key="EXIT">Save and scan</button>
+          <button type="button" data-key="*">Discard edits</button>
+        </div>
+      </div>
       <div class="bounds">
         <label>From · MHz<input inputmode="decimal" id="fromMHz" required></label>
         <label>To · MHz<input inputmode="decimal" id="toMHz" required></label>
@@ -83,7 +98,7 @@
       <div class="trio">
         <button id="home"><i data-icon="home"></i>Home</button>
         <button data-key="MENU"><i data-icon="menu"></i><span id="menuLabel">Menu</span></button>
-        <button data-key="EXIT"><i data-icon="back"></i>Back</button>
+        <button id="back" data-key="EXIT"><i data-icon="back"></i>Back</button>
       </div>
       <div class="duo" id="channelViews" hidden>
         <button data-key="AB">Browse channels</button>
@@ -107,7 +122,7 @@
   <p>Only the simulator changes. No real radio is connected.</p>
   <p>In single view, tap A/B to browse and hold it for half a second for details. Use the rocker to preview a memory, Menu to tune, or Exit to cancel. A custom A/B hold action takes priority. In dual view A/B switches sides.</p>
   <p>Quick Menu opens with Menu on the radio. Pick a numbered row or use the rocker and Menu. All settings opens the full menu.</p>
-  <p>Smart scan checks for replies more often for 12 seconds, then gives busy channels more visits. Three quick bursts close together or 20 seconds of steady, noisy FM audio trigger a one-minute pause. Compare Voice and Static on Pine Ridge for 30 seconds each. Clear skips ends the pause. In Spectrum, set the range and step, then click Scan range. The top trace scrolls with the receiver. The waterfall covers the entire range. Gold marks show previous signals and the green cursor shows the current frequency. Signal graph tracks the current frequency.</p>
+  <p>Smart scan checks for replies more often for 12 seconds, then gives busy channels more visits. Three quick bursts close together or 20 seconds of steady, noisy FM audio trigger a one-minute pause. Compare Voice and Static on Pine Ridge for 30 seconds each. Clear skips ends the pause. In Spectrum, choose bands or enter a one-time range. Adaptive rechecks recent signals while Full covers each frequency once per pass. The waterfall follows the sweep. Gold marks show previous signals and the orange cursor tracks progress across the active band. Signal graph tracks the current frequency.</p>
   <div id="shortcuts"></div>
   <p>RX ONLY means the channel cannot transmit. Green RX means the receiver is open. After a signal ends, a time next to the channel shows how long ago it was heard. The red triangle means the demo has no radio calibration.</p>
 </dialog>

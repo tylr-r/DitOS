@@ -6,6 +6,7 @@ import { PIC_BYTES, pictureFrom, drawRgb565, BLANK_PICTURE } from './lib/radio.j
 import { packFont, parseFont, bpcOf } from './lib/fontpack.js';
 import { fontToGlyphs, drawPreview, drawMenuPreview, CELL_MIN, CELL_MAX, WIDTH_MIN, WIDTH_MAX, SHIFT_MAX,
          MENU_W_MIN, MENU_W_MAX, MENU_H_MIN, MENU_H_MAX } from './lib/fontconv.js';
+import { readBands, saveBands, steps, presets } from './lib/bands.js';
 import { updating, hasApp } from './apps.js';
 
 const $ = id => document.getElementById(id);
@@ -147,6 +148,8 @@ async function load() {
     for (const s of c.sections) renderSection(s);
     $('s-find').hidden = false;
     $('s-keys').hidden = !c.sections.some(s => s.name === 'BUTTON MAP');
+    $('s-bands').hidden = !c.bands;
+    $('band-form').hidden = true;
     $('s-picture').hidden = !c.boot;
     $('s-fonts').hidden = !c.font;
     $('s-nosave').hidden = c.save;
@@ -575,6 +578,7 @@ export function connected(l) { link = l; conf = null; load(); }
 export function disconnected() {
   link = conf = null;
   opts.clear();
+  $('band-form').hidden = true;
   $('s-find').hidden = true;
   $('s-filter').value = '';
   $('s-rows').textContent = '';
@@ -599,3 +603,76 @@ export function shown(on) {
   $('fh').hidden = !link || !hasApp(27);
   if (on && link && !conf) load();
 }
+
+// Keep edits local until Save. Reopening always reads from the connected radio.
+$('band-cancel').onclick = () => { $('band-form').hidden = true; };
+$('s-bands').onclick = async () => {
+  if (!link || job || updating()) return;
+  const l = link;
+  $('s-bands').disabled = true;
+  try {
+    const plan = await readBands(l);
+    if (link !== l) return;
+    $('band-mode').value = plan.adaptive ? 'adaptive' : 'full';
+    $('band-msg').textContent = '';
+    $('band-rows').replaceChildren();
+    const controls = plan.rows.map((band, i) => {
+      const row = el('div', 'set band-row');
+      const check = el('input');
+      check.type = 'checkbox';
+      check.checked = band.enabled;
+      check.setAttribute('aria-label', 'Include ' + band.name);
+      row.append(check);
+      const fields = {};
+      if (i < presets.length) {
+        const label = el('label', '', band.name);
+        check.id = 'band-enable-' + i;
+        label.htmlFor = check.id;
+        row.append(label, el('span', 'small', band.lo + '–' + band.hi + ' MHz'));
+      } else {
+        for (const [key, title] of [['name','Name'], ['lo','From MHz'], ['hi','To MHz']]) {
+          const lab = el('label', 'small', title);
+          const input = fields[key] = el('input');
+          input.type = 'text';
+          input.required = true;
+          input.value = band[key];
+          if (key === 'name') input.maxLength = 8;
+          else { input.inputMode = 'decimal'; input.pattern = '[0-9]{1,4}([.][0-9]{1,5})?'; }
+          lab.append(input);
+          row.append(lab);
+        }
+      }
+      const step = el('select');
+      step.setAttribute('aria-label', band.name + ' step');
+      for (const k of [...steps].sort((a,b) => a-b)) step.add(new Option(k + ' kHz', k));
+      step.value = band.step;
+      row.append(step);
+      $('band-rows').append(row);
+      return () => ({...band, enabled: check.checked, step: +step.value, ...Object.fromEntries(
+        Object.entries(fields).map(([k,input]) => [k,input.value.trim()]))});
+    });
+    $('band-form').onsubmit = async e => {
+      e.preventDefault();
+      if (job || updating() || link !== l) return;
+      const rows = controls.map(read => read());
+      job = true;
+      const fields = [...$('band-form').querySelectorAll('select,input,button')];
+      fields.forEach(f => f.disabled = true);
+      $('band-msg').textContent = 'Saving…';
+      try {
+        await saveBands(l, {adaptive: $('band-mode').value === 'adaptive', rows});
+        if (link === l) $('band-msg').textContent = 'Saved and verified on the radio.';
+      } catch (err) {
+        if (link === l) $('band-msg').textContent = err.message;
+      } finally {
+        job = false;
+        fields.forEach(f => f.disabled = false);
+      }
+    };
+    $('band-save').disabled = !conf.save;
+    $('band-form').hidden = false;
+    $('band-form').scrollIntoView({block: 'nearest'});
+  } catch (e) {
+    if (link === l) msg(e.message, 'bad');
+  } finally { $('s-bands').disabled = false; }
+};

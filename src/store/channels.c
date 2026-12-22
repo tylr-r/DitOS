@@ -145,34 +145,46 @@ void CHANNEL_Encode(uint8_t rec[CHANNEL_SIZE], const Channel_t *ch, const uint8_
  * place; anything else reads the sector, erases it and writes it back, then reads the record back to check. */
 static uint8_t s_sec[4096];
 
-int STORE_Put(uint32_t a, const uint8_t rec[CHANNEL_SIZE])
+static int put_records(uint32_t a, const uint8_t *rec, unsigned len)
 {
 	uint32_t base = a & ~0xFFFu;
-	uint8_t old[CHANNEL_SIZE], back[CHANNEL_SIZE];
+	uint8_t old[64];
 	bool clear_only = true;
 	unsigned i;
 
 	if ((a & 31u) || (a >= CHANNEL_COUNT * CHANNEL_SIZE && (a < STORE_LO || a >= STORE_HI)))
 		return -1;
-	EXTFLASH_Read(a, old, sizeof old);
-	for (i = 0; i < CHANNEL_SIZE; i++)
+	EXTFLASH_Read(a, old, len);
+	for (i = 0; i < len; i++)
 		if ((old[i] & rec[i]) != rec[i])
 			clear_only = false;
 	if (clear_only) {
-		if (EXTFLASH_Program(a, rec, CHANNEL_SIZE))
+		if (EXTFLASH_Program(a, rec, len))
 			return -1;
 	} else {
 		EXTFLASH_Read(base, s_sec, sizeof s_sec);
-		for (i = 0; i < CHANNEL_SIZE; i++)
+		for (i = 0; i < len; i++)
 			s_sec[a - base + i] = rec[i];
 		if (EXTFLASH_Erase4K(base) || EXTFLASH_Program(base, s_sec, sizeof s_sec))
 			return -1;
 	}
-	EXTFLASH_Read(a, back, sizeof back);
-	for (i = 0; i < CHANNEL_SIZE; i++)
-		if (back[i] != rec[i])
+	EXTFLASH_Read(a, old, len);
+	for (i = 0; i < len; i++)
+		if (old[i] != rec[i])
 			return -1;
 	return 0;
+}
+
+int STORE_Put(uint32_t a, const uint8_t rec[CHANNEL_SIZE])
+{
+	return put_records(a, rec, CHANNEL_SIZE);
+}
+
+int STORE_PutPair(uint32_t a, const uint8_t rec[64])
+{
+	if (a < STORE_LO || a > STORE_HI - 64u)
+		return -1;
+	return put_records(a, rec, 64);
 }
 
 int CHANNEL_Save(uint16_t n, const Channel_t *ch)

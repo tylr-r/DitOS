@@ -285,7 +285,13 @@ def main():
             marks = [v for v in struct.unpack('<8I', bus.read(sysm['band_marks'], 32)) if v] if sweeping else []
             band = dict(mode=sweeping, edit=number('band_edit'), lo=number('band_lo', 4),
                         hi=number('band_hi', 4), cursor=number('band_cursor', 4),
-                        zoom=number('zoom'), marks=marks, listening=bool(number('s_listen')))
+                        zoom=number('zoom'), marks=marks, listening=bool(number('s_listen')),
+                        plans='current_band' in sysm, multi=bool(number('multi')), choice=number('choice'),
+                        index=number('current_band'))
+            if band['plans']:
+                data = bus.read(sysm['plan'], 44)
+                band.update(mask=data[42], adaptive=bool(data[43]), steps=list(data[34:42]),
+                            custom=[data[i:i+8].split(b'\0')[0].decode('ascii', 'replace') for i in (16, 25)])
             if 's_tracks' in sysm and (sweeping or (number('s_scan_active') and number('s_smart_scan'))):
                 now = number('gAppsUptimeMs', 4)
                 records = bus.read(sysm['s_tracks'], 12 * 20)

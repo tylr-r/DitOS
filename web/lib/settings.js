@@ -23,7 +23,8 @@ export async function readConf(link) {
     const w = l.split(' ');
     if (w[0] === 'conf') for (const kv of w.slice(1)) {
       const [k, v] = kv.split('=');
-      if (k === 'save') c.save = v === '1'; else if (k === 'boot') c.boot = +v; else if (k === 'font') c.font = +v;
+      if (k === 'bands') c.bands = v === '1';
+      else if (k === 'save') c.save = v === '1'; else if (k === 'boot') c.boot = +v; else if (k === 'font') c.font = +v;
     } else if (w[0] === 'sec') c.sections.push({ id: +w[1], name: w.slice(3).join(' '), rows: [] });
   }
   return c;

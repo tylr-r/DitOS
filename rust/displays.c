@@ -12,6 +12,7 @@ extern void waterfall(const uint8_t *rows, uint8_t newest, const uint8_t *trace,
 extern void strength_graph(const uint8_t *samples);
 
 #include "menu_style.h"
+#include "plan.h"
 #define INK menu_focus()
 enum { BINS = 41, ROWS = 16, SAMPLES = 60 };
 static union {
@@ -22,7 +23,7 @@ static uint32_t center, last;
 static uint8_t bin, head, zoom;
 static uint16_t latest, peak, pending_center;
 static bool frozen, redraw;
-static const uint16_t steps[] = {500, 1250, 2500};
+static uint8_t manual_zoom;
 static const char *const spans[] = {"200K", "500K", "1MHZ"};
 
 static uint8_t clip(uint16_t raw) { return raw > 255 ? 255 : (uint8_t)raw; }
@@ -42,7 +43,7 @@ static void dbm(uint16_t raw, uint8_t x, uint8_t y)
 static void frame(const char *name, const char *legend)
 {
 	ST7735S_FillRect(0, 0, 128, 128, COLOR_BG);
-	UI_TitleBar(name, frozen ? "HOLD" : "LIVE");
+	UI_TitleBar(name, frozen ? "HOLD" : 0);
 	ST7735S_FillRect(0, 113, 128, 1, COLOR_FAINT);
 	UI_PrintString(legend, 7, 116, COLOR_DIM, COLOR_BG, 1);
 	redraw = false;
@@ -64,7 +65,9 @@ static void reset_band(void)
 static void spectrum_enter(void)
 {
 	center = gVfo.freq;
-	zoom = 1;
+	manual_zoom = zoom = 1;
+	plan_load(&plan);
+	multi = false;
 	band_edit = band_state = 0;
 	default_limits();
 	reset_band();
@@ -75,8 +78,9 @@ static AppsResult_t spectrum_key(KEY_Code_t k)
 {
 	if (band_edit) { edit_key(k); return APPS_STAY; }
 	if (k == KEY_ACT_EXIT) return APPS_EXIT;
+	if (k == KEY_3) { pick_bands(); return APPS_STAY; }
 	if (k == KEY_2) {
-		if (band_state) { release_band(); reset_band(); }
+		if (band_state) { release_band(); zoom = manual_zoom; default_limits(); reset_band(); multi = false; }
 		else BAND_StartScan();
 		return APPS_STAY;
 	}
@@ -86,25 +90,18 @@ static AppsResult_t spectrum_key(KEY_Code_t k)
 		if (k == KEY_1) BAND_Restore();
 		return APPS_STAY;
 	}
-	if (k == KEY_3) {
-		draft[0] = band_lo;
-		draft[1] = band_hi;
-		band_edit = 1;
-		invalid_range = typing = false;
-		redraw = true;
-		return APPS_STAY;
-	}
+	if (k == KEY_4) { edit_limits(false); return APPS_STAY; }
 	if (k == KEY_ACT_MENU) {
 		frozen = !frozen;
 		redraw = true;
 	} else if (k == KEY_ACT_UP || k == KEY_ACT_DOWN) {
-		uint32_t f = sweep_frequency(center, k == KEY_ACT_UP ? 21 : 19, steps[zoom]);
+		uint32_t f = sweep_frequency(center, k == KEY_ACT_UP ? 21 : 19, band_steps[zoom]);
 		if (f) { center = f; reset_band(); }
 	} else if (k == KEY_0) {
 		center = gVfo.freq;
 		reset_band();
 	} else if (k == KEY_1) {
-		zoom = (zoom + 1) % 3;
+		manual_zoom = zoom = (zoom + 1) % 3;
 		reset_band();
 	}
 	return APPS_STAY;
@@ -128,7 +125,7 @@ static AppsResult_t spectrum_tick(bool full)
 		return APPS_STAY;
 	}
 	if (full || redraw) {
-		frame("SPECTRUM", "1SPAN  2SCAN  3EDIT");
+		frame("SPECTRUM", "1SPAN 2SCAN 3BANDS");
 		UI_PrintString(UI_FormatFreq(b, center), 2, 16, COLOR_TEXT, COLOR_BG, 1);
 		UI_PrintString("MHZ", 60, 16, COLOR_DIM, COLOR_BG, 1);
 		UI_PrintString(spans[zoom], 98, 16, COLOR_INFO, COLOR_BG, 1);
@@ -139,7 +136,7 @@ static AppsResult_t spectrum_tick(bool full)
 	if (frozen || !RADIO_Probing()) return APPS_STAY;
 	/* At most two receiver settles per tick. Commit only complete rows. */
 	for (unsigned i = 0; i < 2; i++) {
-		uint32_t f = sweep_frequency(center, bin, steps[zoom]);
+		uint32_t f = sweep_frequency(center, bin, band_steps[zoom]);
 		uint16_t r = f ? RADIO_ProbeRssi(f, 3200) : 0;
 		if (bin == 20) pending_center = r;
 		samples.band.next[bin++] = clip(r);

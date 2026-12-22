@@ -2481,6 +2481,11 @@ static void scan_map(void)
 #include "priority.h"
 #include "band.h"
 
+bool plan_busy(void)
+{
+	return s_screen != SCREEN_MAIN || SCAN_Active() || RADIO_State() == RADIO_TX;
+}
+
 bool BAND_Limits(uint32_t *lo, uint32_t *hi) { return scan_range(lo, hi); }
 
 bool BAND_Blocked(uint32_t f)

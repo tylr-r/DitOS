@@ -16,12 +16,12 @@ include Makefile
 
 # The linked regions include alignment and the keep area reserved by firmware.ld.
 LDFLAGS += --print-memory-usage
-FW_SHOW := rust08
+FW_SHOW := rust09
 # A tag, distance and hash can overflow the 40-byte build field with -dirty.
 ifneq ($(findstring -dirty,$(FW_BUILD)),)
 FW_BUILD := $(shell git rev-parse --short=7 HEAD)-dirty$(if $(CFG_HEX),-c$(CFG_HEX))
 endif
-FW_BUILD := $(FW_BUILD)-r08
+FW_BUILD := $(FW_BUILD)-r09
 $(BUILD)/src/main.o $(BUILD)/src/app/app.o $(BUILD)/src/app/program.o: rust/Makefile
 $(BUILD)/src/main.o $(BUILD)/src/app/app.o $(BUILD)/src/app/program.o: CFLAGS += -DDITOS_IDLE_MS=10
 $(BUILD)/src/app/version.o $(BUILD)/src/radio/txlock.o: rust/Makefile
@@ -32,10 +32,12 @@ RUST_FLAGS := --edition=2021 --crate-type lib --emit=obj -C panic=abort -C opt-l
 RUST_OBJ := $(BUILD)/rust/heard.o
 
 # The single-channel view belongs to the system, separate from the HEARD slot.
-HOME_OBJ := $(BUILD)/rust/channels.o $(BUILD)/rust/home.o $(BUILD)/rust/instruments.o $(BUILD)/rust/displays.o
+HOME_OBJ := $(BUILD)/rust/sweep.o $(BUILD)/rust/plan.o $(BUILD)/rust/channels.o $(BUILD)/rust/home.o $(BUILD)/rust/instruments.o $(BUILD)/rust/displays.o
 $(BUILD)/rust/displays.o: CFLAGS += -DTHEME_DYNAMIC
--include $(BUILD)/rust/displays.d
-$(BUILD)/src/app/monitor.o: CFLAGS += -DDITOS_BATTERY_LOG
+-include $(BUILD)/rust/displays.d $(BUILD)/rust/plan.d
+$(BUILD)/src/app/monitor.o: CFLAGS += -DDITOS_BATTERY_LOG -DDITOS_BANDS -Irust
+$(BUILD)/src/app/remset.o: CFLAGS += -DDITOS_BANDS
+$(BUILD)/src/app/remset.o: rust/Makefile
 $(BUILD)/src/app/monitor.o: rust/Makefile
 $(BUILD)/src/app/app.o $(BUILD)/src/ui/screen_main.o $(BUILD)/src/ui/screen_menu.o: CFLAGS += -DRUST_HOME -Irust
 $(BUILD)/rust/%.o: rust/%.rs
@@ -68,6 +70,8 @@ HOST_SRC := rust/preview.c src/ui/screen_main.c src/ui/screen_menu.c src/ui/scre
 preview:
 	$(PYTHON) -B tests/ditos_host.py
 	@mkdir -p $(PREVIEW)
+	$(HOST_RUSTC) --edition=2021 --test rust/sweep.rs -o $(PREVIEW)/sweep-tests
+	$(PREVIEW)/sweep-tests
 	$(HOST_RUSTC) --edition=2021 --test rust/channels.rs -o $(PREVIEW)/channel-tests
 	$(PREVIEW)/channel-tests
 	$(HOST_RUSTC) --edition=2021 --test rust/instruments.rs -o $(PREVIEW)/instrument-tests

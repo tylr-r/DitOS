@@ -1,8 +1,11 @@
 // Drive the compiled radio image through the existing emulator's in-memory radio link.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { readBands, saveBands, encodeBands } from '../web/lib/bands.js';
 import { LineLink } from '../web/lib/remote.js';
 import { readConf, readSection, readOptions, putSetting } from '../web/lib/settings.js';
 
@@ -10,6 +13,20 @@ const [dir, isa, tools, demo] = process.argv.slice(2);
 const longScan = process.argv.includes('--scan-check');
 const proc = spawn('python3', ['emu/boot_chain.py', '--serve', ...(longScan ? ['--demo-band'] : []), ...(demo ? ['--lcd', '--ui-state', '--ext', demo] : ['--texts']),
   '--dir', dir, '--isa', isa, '--tools', tools], {stdio: ['pipe', 'pipe', 'inherit']});
+// Compare snapshots taken after boot, when the radio has initialized its name.
+async function externalFlash() {
+  const temp = mkdtempSync(join(tmpdir(), 'ditos-scan-'));
+  try {
+    const path = join(temp, 'external.bin');
+    proc.stdin.write('EXT ' + path + '\n');
+    await state();
+    const bytes = readFileSync(path);
+    assert.equal(bytes.length, 0x200000);
+    return bytes;
+  } finally {
+    rmSync(temp, {recursive: true, force: true});
+  }
+}
 const screen = [];
 let ui;
 async function snapshot() {
@@ -57,7 +74,11 @@ try {
   const battery = (await link.cmd('battery'))[0];
   assert.equal(battery, 'battery 1CE3 55 0');
   console.log('Read-only battery reply:',battery);
-  const {sections} = await readConf(link);
+  const {sections, bands} = await readConf(link);
+  assert.ok(bands);
+  const plan = await readBands(link);
+  assert.ok(plan.adaptive && plan.rows.length === 8);
+  assert.deepEqual(plan.rows.filter(r => r.enabled).map(r => r.name), ['2 Meter', '70 cm', 'GMRS']);
   const flags = readFileSync(dir + '/flags.txt', 'utf8');
   if (demo && flags.includes('-DDITOS_DAC_ONLY')) {
     const settings = [];
@@ -183,7 +204,9 @@ try {
     await key('1');
     await key('UP');
     await key('0');
-    await key('2');
+    await key('4'); // one-off range, independent of the saved bands
+    await key('MENU');
+    await key('MENU');
     const sweeping = (await snapshot()).band;
     assert.ok(sweeping.mode && sweeping.cursor >= sweeping.lo && sweeping.cursor <= sweeping.hi);
     proc.stdin.write('RX 14652000 0 voice\n');
@@ -200,6 +223,58 @@ try {
     const restored = await snapshot();
     assert.ok(!restored.band.mode && !restored.band.listening && restored.freq === 14652000);
     console.log('Spectrum scan, probe audio, resume, marker and restore passed.');
+    await key('EXIT'); // return to Home before a USB write
+    const before = await externalFlash();
+    const custom = structuredClone(plan);
+    custom.rows.forEach((r,i) => { r.enabled = i >= 6; });
+    Object.assign(custom.rows[6], {name:'LOCAL',lo:146.4,hi:146.49,step:6.25});
+    Object.assign(custom.rows[7], {name:'HILL',lo:449,hi:449.13,step:10});
+    await assert.rejects(link.cmd('bands ' + '0'.repeat(88)), /invalid band plan/);
+    const encoded = encodeBands(custom);
+    await assert.rejects(link.cmd('bands ' + encoded.slice(0,32) + '40' + encoded.slice(34)), /invalid band plan/);
+    await saveBands(link, custom);
+    const after = await externalFlash();
+    assert.ok(before.subarray(0,0xaa00).equals(after.subarray(0,0xaa00)));
+    assert.ok(before.subarray(0xaa40).equals(after.subarray(0xaa40)));
+    assert.ok(!before.equals(after));
+    await key('MENU');
+    await key('3');
+    await key('2');
+    const observed = new Set();
+    for (let n=0; n<24 && observed.size < 2; n++) {
+      const b = (await snapshot()).band;
+      assert.ok(b.multi && b.mode && b.adaptive);
+      const row = custom.rows[b.index];
+      assert.equal(b.lo, Math.round(row.lo * 100000));
+      assert.equal(b.hi, Math.round(row.hi * 100000));
+      assert.ok(b.cursor >= b.lo && b.cursor <= b.hi);
+      observed.add(b.index);
+      await wait(50);
+    }
+    assert.equal(observed.size, 2);
+    await assert.rejects(link.cmd('bands ' + encodeBands(plan)), /return to Home/);
+    await key('3'); // edit while sweeping
+    assert.equal((await snapshot()).band.edit,3);
+    await key('MENU'); // enable Airband
+    await key('1'); // 25 -> 6.25 kHz
+    await key('2'); // full sweep
+    await key('EXIT');
+    let saved = await readBands(link);
+    assert.ok(!saved.adaptive && saved.rows[0].enabled && saved.rows[0].step===6.25);
+    await key('EXIT');
+    await key('3');
+    await key('3');
+    await key('UP'); // custom 2
+    await key('3'); await key('MENU'); await key('MENU');
+    assert.equal((await snapshot()).band.edit,4);
+    await key('2'); // HILLA
+    await key('MENU'); await key('EXIT'); await key('EXIT');
+    saved = await readBands(link);
+    assert.equal(saved.rows[7].name,'HILLA');
+    await key('EXIT');
+    await saveBands(link,plan);
+    await key('MENU');
+    console.log('Custom bands, adaptive rotation, USB readback, keypad edits and persistence passed.');
     await key('4');
     assert.match(await state(), /screen APP app SIGNAL/);
     await checkCpu();

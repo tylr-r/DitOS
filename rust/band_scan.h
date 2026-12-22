@@ -11,7 +11,12 @@ static uint8_t trace[BINS], plot_head, stripes_left;
 static uint32_t band_lo, band_hi, band_cursor, band_marks[8];
 static uint32_t draft[2], place;
 static uint16_t elapsed, consecutive;
-static bool typing, invalid_range;
+static bool typing, invalid_range, multi;
+static Sweep sweep;
+static BandPlan plan;
+static uint8_t current_band;
+#include "ui/textentry.h"
+enum { FROM = 1, TO, PICKER, RENAME };
 
 bool BAND_Active(void) { return band_state || band_edit; }
 
@@ -33,80 +38,54 @@ static void release_band(void)
 
 static void spectrum_leave(void)
 {
+	if (band_edit == RENAME) TEXT_End();
 	release_band();
 	RADIO_ProbeEnd();
 }
 
-void BAND_StartScan(void)
+static void begin_sweep(bool use_plan)
 {
 	release_band();
 	reset_band();
+	multi = use_plan;
 	for (unsigned i = 0; i < BINS; i++) samples.band.next[i] = 0;
 	for (unsigned i = 0; i < 8; i++) band_marks[i] = 0;
+	sweep.next = sweep.budget = sweep.turn = sweep.index = 0;
+	sweep.adaptive = plan.adaptive;
+	bool located = false;
+	for (unsigned i = 0; i < BANDS; i++) {
+		Limits v = plan_limits(&plan, i);
+		uint32_t step = multi && (plan.mask & (1u << i)) ? band_steps[plan.step[i]] : 0;
+		sweep.ranges[i] = (SweepRange){v.lo, v.hi, step};
+		if (step && !located && center >= v.lo && center <= v.hi) {
+			sweep.index = i;
+			located = true;
+		}
+	}
+	if (!multi) sweep.ranges[0] = (SweepRange){band_lo, band_hi, band_steps[zoom]};
+	while (sweep.index < BANDS && !sweep.ranges[sweep.index].step) sweep.index++;
+	if (sweep.index == BANDS) return;
+	current_band = sweep.index;
+	band_lo = sweep.ranges[current_band].lo;
+	band_hi = sweep.ranges[current_band].hi;
+	if (multi) zoom = plan.step[current_band];
 	band_cursor = band_lo;
 	band_state = SWEEP;
 	last = gAppsUptimeMs - 120u;
 }
 
-static void edit_key(KEY_Code_t k)
-{
-	uint32_t *v = &draft[band_edit - 1];
-	int d = KEY_Digit(k);
-	redraw = true;
-	invalid_range = false;
-	if (k == KEY_ACT_EXIT) {
-		band_edit = 0;
-		return;
-	}
-	if (k == KEY_ACT_UP || k == KEY_ACT_DOWN) {
-		uint32_t f = sweep_frequency(*v, k == KEY_ACT_UP ? 21 : 19, steps[zoom]);
-		if (f) *v = f;
-		typing = false;
-	} else if (d >= 0 || k == KEY_STAR) {
-		if (!typing) { typing = true; *v = place = 0; }
-		if (k == KEY_STAR) {
-			if (!place) place = 100000u;
-		} else if (!place) {
-			if (*v < 100000000u) *v = *v * 10u + (unsigned)d * 100000u;
-		} else if (place > 1u) {
-			place /= 10u;
-			*v += (unsigned)d * place;
-		}
-	} else if (k == KEY_ACT_MENU) {
-		typing = false;
-		if (!FREQ_OK(*v) || (band_edit == 2 && (draft[1] <= draft[0] ||
-		    (draft[0] <= FREQ_GAP_LO && draft[1] >= FREQ_GAP_HI)))) {
-			invalid_range = true;
-		} else if (band_edit == 1) band_edit = 2;
-		else {
-			band_lo = draft[0];
-			band_hi = draft[1];
-			BAND_StartScan();
-		}
-	}
-}
+void BAND_StartScan(void) { begin_sweep(true); }
 
-static void edit_draw(void)
-{
-	char b[12];
-	frame("SCAN RANGE", band_edit == 1 ? "MENU NEXT" : "MENU START");
-	for (unsigned i = 0; i < 2; i++) {
-		uint16_t color = band_edit == i + 1 ? INK : COLOR_DIM;
-		UI_PrintString(i ? "TO" : "FROM", 3, 25 + 25*i, color, COLOR_BG, 1);
-		UI_PrintString(UI_FormatFreq(b, draft[i]), 41, 25 + 25*i, color, COLOR_BG, 1);
-		UI_PrintString("MHZ", 102, 25 + 25*i, COLOR_DIM, COLOR_BG, 1);
-	}
-	UI_PrintString(invalid_range ? "CHECK LIMITS" : "* DECIMAL  UP/DN STEP", 1, 78,
-	               invalid_range ? COLOR_WARN : COLOR_DIM, COLOR_BG, 1);
-	UI_PrintString("EXIT CANCEL", 2, 96, COLOR_DIM, COLOR_BG, 1);
-}
+#include "picker.h"
 
-/* Top plot rolls with the last 41 probes. Waterfall rows and marks stay
- * registered to the whole range, one peak per column and one row per lap. */
+/* The marker rail spans the entire current range. Use grid units unless
+ * the range is wide enough that multiplication by 40 could overflow. */
 static unsigned column(uint32_t f)
 {
-	uint32_t width = (band_hi - band_lo + 9u) / 10u;
-	return ((f - band_lo) / 10u * 40u + width / 2u) / width;
+	uint32_t width = band_hi - band_lo;
+	uint32_t offset = f - band_lo;
+	if (width > 100000000u) { width >>= 1; offset >>= 1; }
+	return (offset * 40u + width / 2u) / width;
 }
 
 static void remember(uint32_t f)
@@ -126,10 +105,11 @@ static void scan_draw(bool full)
 		last = gAppsUptimeMs;
 		return;
 	}
-	if (full || redraw)
-		frame("BAND SCAN", "2 STOP 0 SKIP 1 CLR");
-	UI_PrintPadded(UI_FormatFreq(b, band_cursor), 2, 16, COLOR_TEXT, COLOR_BG, 9);
-	UI_PrintString("MHZ", 60, 16, COLOR_DIM, COLOR_BG, 1);
+	if (full || redraw) {
+		frame(multi ? plan_name(&plan, current_band) : "RANGE", "2 STOP      3 BANDS");
+		UI_PrintString("MHZ", 68, 16, COLOR_DIM, COLOR_BG, 1);
+	}
+	UI_PrintPadded(UI_FormatFreq(b, band_cursor), 5, 16, COLOR_TEXT, COLOR_BG, 10);
 	UI_PrintPadded(band_state == LISTEN ? "RX" : band_state == TAIL ? "WAIT" : frozen ? "HOLD" : "SCAN",
 	               96, 16, band_state == LISTEN ? COLOR_RX : INK, COLOR_BG, 4);
 	for (unsigned i = 0; i < BINS; i++) trace[i] = samples.band.next[i];
@@ -137,10 +117,12 @@ static void scan_draw(bool full)
 	stripes_left = 9;
 	ST7735S_FillRect(2, 64, 123, 3, COLOR_BG);
 	for (unsigned i = 0; i < 8 && band_marks[i]; i++)
-		ST7735S_FillRect(2 + 3 * column(band_marks[i]), 64, 3, 3, COLOR_WARN);
+		if (band_marks[i] >= band_lo && band_marks[i] <= band_hi)
+			ST7735S_FillRect(2 + 3 * column(band_marks[i]), 64, 3, 3, COLOR_WARN);
 	ST7735S_FillRect(2, 99, 123, 3, COLOR_BG);
 	ST7735S_FillRect(2 + 3 * column(band_cursor), 99, 3, 3, INK);
-	UI_PrintString(zoom == 0 ? "5 KHZ" : zoom == 1 ? "12.5 KHZ" : "25 KHZ", 2, 104, COLOR_DIM, COLOR_BG, 1);
+	uint8_t x = UI_PrintString(step_labels[zoom], 5, 104, COLOR_DIM, COLOR_BG, 1);
+	UI_PrintString(" KHZ", x, 104, COLOR_DIM, COLOR_BG, 1);
 	dbm(latest, 78, 104);
 	last = gAppsUptimeMs;
 }
@@ -160,23 +142,37 @@ static void scan_step(void)
 	if (band_state == SWEEP) {
 		if (frozen) return;
 		for (unsigned i = 0; i < 2; i++) {
-			if (bin) {
-				if (band_cursor == band_hi) {
-					band_cursor = band_lo;
-					head = (head + ROWS - 1) % ROWS;
-					for (unsigned j = 0; j < BINS; j++) samples.band.row[head][j] = 0;
-				} else {
-					band_cursor += steps[zoom];
-					if (band_cursor > band_hi) band_cursor = band_hi;
-				}
+			uint32_t next = sweep_next(&sweep, band_marks);
+			if (!next) return;
+			uint32_t f = next & 0x0fffffffu;
+			unsigned idx = next >> 28;
+			bool revisit = sweep.adaptive && !sweep.budget;
+			if (BAND_Blocked(f)) continue;
+			uint16_t level = RADIO_ProbeRssi(f, 3200);
+			bool hit = RADIO_ProbeCandidate(f, level);
+			/* A quiet priority probe must not jump the trace to a different band. */
+			if (revisit && !hit) continue;
+			if (idx != current_band) {
+				current_band = idx;
+				band_lo = sweep.ranges[idx].lo;
+				band_hi = sweep.ranges[idx].hi;
+				zoom = plan.step[idx];
+				reset_band();
+				for (unsigned j = 0; j < BINS; j++) samples.band.next[j] = 0;
+				stripes_left = 0;
 			}
-			bin = 1;
-			latest = RADIO_ProbeRssi(band_cursor, 3200);
+			band_cursor = f;
+			latest = level;
+			/* A new rolling waterfall row every eight probes. Never mix
+			 * separate frequency ranges in the same plot. */
 			for (unsigned j = 1; j < BINS; j++) samples.band.next[j-1] = samples.band.next[j];
 			samples.band.next[BINS-1] = clip(latest);
-			uint8_t *cell = &samples.band.row[head][column(band_cursor)];
-			if (*cell < latest) *cell = clip(latest);
-			if (!BAND_Blocked(band_cursor) && RADIO_ProbeCandidate(band_cursor, latest)) {
+			if (++bin == 8) {
+				bin = 0;
+				head = (head + ROWS - 1) % ROWS;
+				for (unsigned j = 0; j < BINS; j++) samples.band.row[head][j] = samples.band.next[j];
+			}
+			if (hit) {
 				band_state = CHECK;
 				elapsed = consecutive = 0;
 				break;

@@ -599,3 +599,19 @@ dialog.working h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
 .pop-msg.good { color: var(--ok); }
 .pop-log { margin: .5rem 0; min-height: 1.3em; overflow-wrap: anywhere; color: var(--muted); }
 .pop-warn { margin: .75rem 0 0; font-weight: 600; }
+
+#band-form { max-width: 44rem; margin: 1rem 0 2rem; }
+#band-form .band-row { grid-template-columns: auto 1fr 1fr 1fr 7rem; }
+#band-form span.small { grid-column: 3 / 5; font-variant-numeric: tabular-nums; }
+.band-row input[type="text"], .band-row select {
+  display:block; width:100%; min-width:0; padding:.4rem; border:1px solid var(--rule);
+  border-radius:3px; font-size:.95rem; background:var(--paper); color:inherit;
+}
+.band-row label { min-width:0; }
+@media (max-width: 620px) {
+  #band-form .band-row { grid-template-columns: auto 1fr 1fr; gap:.4rem; }
+  #band-form span.small { grid-column:2; grid-row:2; }
+  #band-form .band-row label:nth-child(4) { grid-column:3; }
+  #band-form .band-row label:nth-child(3) { grid-column:2; }
+  #band-form .band-row select { grid-column:3; grid-row:1; }
+}

@@ -7,6 +7,9 @@
 #ifdef DITOS_BATTERY_LOG
 #include "app/battery.h"
 #endif
+#ifdef DITOS_BANDS
+#include "plan.h"
+#endif
 #include "app/updater.h"
 #include "app/remset.h"
 #include "bt/bt.h"
@@ -185,6 +188,13 @@ static bool run(const char *s)
 	uint32_t a, v = 0, n;
 	(void)v;                             /* only the DEBUGGING writes use it */
 
+#ifdef DITOS_BANDS
+	if (is(s, "bands")) {
+		s_why = plan_command(after(s), put(b, "@bands "));
+		if (!s_why) MON_Line(b);
+		return !s_why;
+	}
+#endif
 	if (is(s, "up"))                     /* updates (app/updater.h) */
 		return UPD_Command(after(s));
 	if (is(s, "set")) {                  /* settings (app/remset.h) */
