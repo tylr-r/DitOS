@@ -52,11 +52,6 @@ const STOCK_UPDATE_CODE = [
   [0x01E59374, 0x01E59546], [0x01E68F1A, 0x01E693FC], [0x01E6AAAC, 0x01E6AAAC + 53492],
 ];
 const OUR_MARKER = enc('OPENUV5R-UPDATE-MODE/1 writes=');
-export const RESCUE_WARNING =
-  "WARNING: this image's cable update mode has not been proven on a radio. If it does not work, this radio can NOT " +
-  'be flashed again over the cable. The only way back is to open the case and use the ROM USB rescue mode: wires ' +
-  'soldered to the G, M and P pads, a USB key sender (an ESP32 with tools/jl_usbkey) and a full backup of this ' +
-  "radio's flash made beforehand (docs/TESTING.md, roadmap 1.8). Without all of that, do not continue.";
 const MAX_EDITS = 4096, MAX_RESULT = 4 * 1024 * 1024;   // as tools/ufwpatch.py
 
 export class UfwError extends Error {}
@@ -364,10 +359,6 @@ export async function checkImage(img, stock, kind = 'nrf') {
   res.push(['Update mode', mode !== 'none', detail]);
   if (K.v026) res.push(['Layout', v026, v026 ? 'for a radio that came with V0.26' : "made for V0.27's app slot, not V0.26's"]);
   return res;
-}
-
-export function needsRescueWarning(checks) {
-  return checks.some(([c, ok, d]) => c === 'Update mode' && ok && d.startsWith('Open-UV5R'));
 }
 
 // The whole local step: user's stock file + to-stock patch + our app -> checked flashable image.

@@ -1,5 +1,5 @@
 // The page: pick the radio and files, the switches, build, check, flash. See docs/WEB-FLASHER.md.
-import { KINDS, sha256, prepareImage, needsRescueWarning, RESCUE_WARNING, ufwcheck, applyPatch, checkImage } from './lib/ufw.js';
+import { KINDS, sha256, prepareImage, ufwcheck, applyPatch, checkImage } from './lib/ufw.js';
 import { PROG_BAUD, writePicture, readPicture, pictureFrom, drawRgb565, BLANK_PICTURE } from './lib/radio.js';
 import { buildFirmware } from './lib/build.js';
 import { fetchStock, fetchPatch, SOURCES } from './lib/fetchstock.js';
@@ -28,7 +28,7 @@ function download(bytes, name, type = 'application/octet-stream') {
 // --- 1. radio and files
 // Browsers put back ticks from the last visit without telling the page. The radio kind and the risk ticks must be
 // chosen on each visit (never NRF by accident, AGENTS rule 4), so clear them all.
-for (const e of document.querySelectorAll('input[name=hw], input[name=fwv], input[name=rkind], #ack, #ack-nrfb, #confirm')) e.checked = false;
+for (const e of document.querySelectorAll('input[name=hw], input[name=fwv], input[name=rkind], #ack, #ack-nrfb')) e.checked = false;
 // The flasher can't read a radio's hardware version, so the person says it before Flash turns on. A radio that is not
 // V1.7 may be flashed, after being told that the stock file is V1.7's and the PTT buttons are swapped (issue 62).
 const hwOk = () => !!document.querySelector('input[name=hw]:checked');
@@ -90,7 +90,7 @@ function dropKind(v) {
   Object.assign(state, { variant: v, stock: null, patch: null, bin: null, img: null, checks: null, own: null, ownName: '', appCheck: null });
   for (const id of ['f-stock', 'f-patch', 'f-own']) $(id).value = '';
   for (const id of ['m-stock', 'm-patch', 'm-own', 'src-msg']) msg($(id), '');
-  $('ack').checked = $('confirm').checked = $('ack-nrfb').checked = false;
+  $('ack').checked = $('ack-nrfb').checked = false;
 }
 function clearVariant() {
   msg($('variant-msg'), '');
@@ -111,8 +111,7 @@ function setVariant(v) {
   const v10 = picked('hw') === 'other';   // a V1.0 radio gets its own words, not V1.7's
   if (v10) msg($('variant-msg'), k.v026
     ? 'V1.0 with V0.26: people report successful flashes, but we have not tried it ourselves and cannot guarantee it will work perfectly the first time. It uses the V0.26 file, and PTT-A and PTT-B are swapped. '
-      + 'Going back to stock writes a V0.26 file we assembled from another radio\'s flash dump. If what you flash '
-      + 'does not start, the cable may not bring the radio back: you would have to open it and use USB rescue mode.'
+      + 'Going back to stock writes a V0.26 file we assembled from another radio\'s flash dump.'
     : 'V1.0 with V0.27: others report that it flashes; we have not tried it. Swap PTT-A and PTT-B is ticked under Features: an owner '
       + 'reported that this puts the buttons right (issue 62). Going back to stock writes a V0.27 file made for V1.7, which is expected to leave '
       + 'A and B reversed.', 'warn');
@@ -490,7 +489,7 @@ function showChecks() {
       ? `firmware.bin ${n.toLocaleString('en')} B of the ${slot.toLocaleString('en')} B app slot (${(100 * n / slot).toFixed(0)} %)`
       : `firmware.bin ${n.toLocaleString('en')} B. Load your stock file to see how much of the app slot it fills.`;
   }
-  if (!state.checks) { $('rescue').hidden = true; return; }
+  if (!state.checks) return;
   const rows = [...state.crcs.res.map(([w, ok]) => [w, ok, '']), ...state.checks];
   for (const [what, ok, detail] of rows) {
     const li = el('li');
@@ -500,8 +499,6 @@ function showChecks() {
     li.append(d);
     t.append(li);
   }
-  $('rescue').hidden = !needsRescueWarning(state.checks);
-  $('rescue-text').textContent = RESCUE_WARNING;
 }
 
 const suffix = () => (kind()?.goal === 'nrfb' ? '-nrfb' : '');
@@ -512,13 +509,11 @@ $('b-dl-ufw').addEventListener('click', () => download(state.img, `open-uv5r-min
 function flashAllowed() {
   if (!state.img || !state.variant || !hwOk() || state.flashing || !('serial' in navigator)) return false;
   if (!state.checks.every(c => c[1]) || !state.crcs.ok || !ufwcheck(state.img, state.appCheck).ok) return false;
-  if (needsRescueWarning(state.checks) && !$('confirm').checked) return false;
   if (kind().label !== 'NRF' && !$('ack-nrfb').checked) return false;   // the box is only shown for NRFB
   return $('ack').checked;
 }
 $('ack-nrfb').addEventListener('change', refresh);
 $('ack').addEventListener('change', refresh);
-$('confirm').addEventListener('change', refresh);
 
 $('b-flash').addEventListener('click', async () => {
   if (!flashAllowed()) return;

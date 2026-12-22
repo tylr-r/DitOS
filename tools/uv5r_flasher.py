@@ -114,16 +114,8 @@ STOCK_UPDATE_CODE = [
 # Our own C update mode declares itself with this marker and the flash windows its code may write (src/variant/*.c):
 # the app area and the update loader's slot of its kind, never the rest of PRCT or VM (KINDS[*]['writes']).
 OUR_MARKER = b'OPENUV5R-UPDATE-MODE/1 writes='
-RESCUE_WARNING = (
-    "WARNING: this image's cable update mode has not been proven on a radio. If it does not work, this radio can NOT "
-    "be flashed again over the cable. The only way back is to open the case and use the ROM USB rescue mode: wires "
-    "soldered to the G, M and P pads, a USB key sender (an ESP32 with tools/jl_usbkey) and a full backup of this "
-    "radio's flash made beforehand (docs/TESTING.md, roadmap 1.8). Without all of that, do not continue.")
-CONFIRM_PHRASE = 'I CAN OPEN THE CASE'
-
-
 def update_mode_status(app, stock_app, allowed=None, kind='nrf'):
-    """('stock' | 'ours' | 'none', detail). 'ours' still needs the rescue warning: not proven on a radio.
+    """('stock' | 'ours' | 'none', detail).
     allowed: the windows our marker may name (default KINDS[kind]['writes']; tools/mkufw.py passes its kind's).
     kind: which radio's marker windows and stock app the app is read against (web/lib/ufw.js updateModeStatus)."""
     if not app:
@@ -150,10 +142,6 @@ def update_mode_status(app, stock_app, allowed=None, kind='nrf'):
             return 'none', 'its update mode may write outside the app and loader slot: %s' % spec
         return 'ours', 'Open-UV5R update mode (writes %s); not proven on a radio' % spec
     return 'none', 'MISSING: a radio running this could not be flashed again over the cable'
-
-
-def needs_rescue_warning(checks):
-    return any(c == 'Update mode' and ok and d.startswith('Open-UV5R') for c, ok, d in checks)
 
 
 CMD_BAUD, CMD_DATA, CMD_RESULT, CMD_LENGTH, CMD_PING = 1, 2, 3, 4, 6
@@ -382,7 +370,17 @@ def load_firmware(stock_path, fw_path, kind=None):
 
 
 def boot_info(app):
-    """What the radio would show: the hold-8 start-up string and the version, read from the app's strings."""
+    """Describe the emulated image. Open includes strings for several stock versions."""
+    # SysHead_t (src/module/map.h) identifies the family. VERSION_Radio in
+    # src/app/version.c uses the preserved app slot length to distinguish versions.
+    off = 0x01E06000 - APP_BASE
+    if app[off:off + 4] == b'OUS1' and len(app) >= off + 64:
+        family = struct.unpack_from('<I', app, off + 8)[0]
+        slots = {1: {APP_LEN_V026: 'nrf-v0.26', 0x77AC8: 'nrf-v0.27'},
+                 2: {0x77D1C: 'nrfb-v0.04', 0x77D4C: 'nrfb-v0.05'}}
+        base = slots.get(family, {}).get(len(app), 'unknown')
+        return {'firmware': 'Open-UV5R', 'stock base': base}
+
     info = {}
     for s in (b'5RMINI', b'OPENUV'):
         i = app.find(s)
@@ -1007,10 +1005,6 @@ def cli(a):
         print('emulated flash equals the image: %s; boot check: %s %s' % (
             same, 'ok' if bok else 'BAD ' + ', '.join(bad), boot_info(app) if app else ''))
         sys.exit(0 if ok and bok and same else 1)
-    if needs_rescue_warning(checks):
-        print('\n' + '!' * 78 + '\n' + RESCUE_WARNING + '\n' + '!' * 78)
-        if input('To go on anyway, type %s: ' % CONFIRM_PHRASE).strip() != CONFIRM_PHRASE:
-            raise SystemExit('not flashed')
     if input('Flash %s to the radio on %s? Charge it first. Put the radio in update mode: switch off, hold PTT-A '
              'and =, switch on, let go at UPDATE... Type yes: ' % (name, a.port)).strip() != 'yes':
         raise SystemExit('not flashed')
@@ -1197,10 +1191,6 @@ def gui():
             link = EmuLink(radio)
         else:
             dev = port.split()[0]
-            if needs_rescue_warning(state.get('checks', [])) and not messagebox.askyesno(
-                    'Not recoverable over the cable', RESCUE_WARNING + '\n\nContinue anyway?', icon='warning',
-                    default='no'):
-                return
             if not messagebox.askyesno('Flash a real radio', (
                     'Flash "%s" to the radio on %s?\n\n'
                     'Charge the battery first. Put the radio in update mode: switch off, hold PTT-A and =, switch on, '

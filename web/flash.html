@@ -59,12 +59,6 @@
     <div class="body">
       <p><b>No build is known to be safe to flash.</b> This firmware is still being written, and so far it has run on
         exactly one radio.</p>
-      <p>The cable update mode lives in the app: it's our code that looks for <span class="upd-key">PTT-A</span> + <kbd>=</kbd> at power-on, not a
-        boot loader. So if a build crashes before it gets that far, you can't flash the radio over the cable any more.
-        Getting it back then means opening the case and using the chip's ROM mode, with wires on the G, M and P pads,
-        an ESP32 sending the keys, and a full flash backup you made beforehand
-        (<a href="https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/TESTING.md">TESTING.md</a> walks
-        through it).</p>
       <p>Transmit stays inside the amateur bands unless you change TX LOCK. Only transmit where you're licensed to.</p>
     </div>
   </section>
@@ -211,14 +205,8 @@
         <li>Switch the radio off. Hold <b class="upd-key">PTT-A</b> and <kbd>=</kbd>, switch it on, and let go at <span class="lcd sm">UPDATE...</span></li>
         <li>Press <b>Flash</b> and pick the cable's port.</li>
       </ol>
-      <div id="rescue" class="rescue" hidden>
-        <p id="rescue-text"></p>
-        <label class="ack"><input type="checkbox" id="confirm" autocomplete="off"> I can open the case and recover this radio through
-          the ROM rescue mode, and I have a full flash backup of it.</label>
-      </div>
       <div id="nrfb-risk" class="rescue" hidden>
-        <p><b>NRFB has been tried by fewer people than NRF.</b> Several have flashed V0.04 and V0.05 radios successfully, but some V0.05 radios failed. We cannot guarantee it will work perfectly the first time. If it doesn't start on yours, or its update mode doesn't work there, the cable can't bring
-          the radio back.</p>
+        <p><b>NRFB has been tried by fewer people than NRF.</b> Several have flashed V0.04 and V0.05 radios successfully, but some V0.05 radios failed. We cannot guarantee it will work perfectly the first time.</p>
         <label class="ack"><input type="checkbox" id="ack-nrfb" autocomplete="off"> My radio shows <span class="lcd sm">5RMINI
           NRFB</span> and I accept that fewer people have tried this.</label>
       </div>

@@ -4,7 +4,7 @@
     python tests/flasher_guard.py
 
 Checks that the marker of each kind of radio (src/variant/*.c) names exactly the windows src/driver/flash.c may write
-with that kind's values, that the guard accepts it only with the rescue warning, refuses markers that reach into VM
+with that kind's values, that the guard recognises the update mode, refuses markers that reach into VM
 or the rest of PRCT, and refuses an app with neither marker nor the stock update mode. With your own stock file in firmware/, it
 also checks that the stock app passes as the stock update mode and that a change in its update code is caught.
 """
@@ -27,6 +27,17 @@ def check(cond, what):
 
 
 def main():
+    # The first V0. string in an Open build can refer to a different base.
+    for family, length, base in ((1, 0x77A48, 'nrf-v0.26'), (1, 0x77AC8, 'nrf-v0.27'),
+                                 (2, 0x77D1C, 'nrfb-v0.04'), (2, 0x77D4C, 'nrfb-v0.05'),
+                                 (1, 0x77D4C, 'unknown')):
+        app = bytearray(length)
+        app[:5] = b'V0.04'
+        app[0x5F00:0x5F04] = b'OUS1'
+        app[0x5F08] = family
+        check(F.boot_info(app).get('stock base') == base, 'Open emulated boot base: ' + base)
+    check(F.boot_info(b'5RMINI\0V0.05\0').get('version') == 'V0.05', 'stock version display')
+
     # the windows flash.c allows: the app area and the loader slot of the kind linked in (update.h: vm_end - 0x4000)
     flash = open(os.path.join(ROOT, 'src', 'driver', 'flash.c'), encoding='utf-8').read()
     upd = open(os.path.join(ROOT, 'src', 'update', 'update.h'), encoding='utf-8').read()
@@ -59,8 +70,6 @@ def main():
     app = b'\0' * 64 + marker + b'\0' * 64
     kind, detail = F.update_mode_status(app, None)
     check(kind == 'ours', 'our marker recognised: %s' % detail)
-    checks = [('Update mode', kind != 'none', detail)]
-    check(F.needs_rescue_warning(checks), 'our update mode still needs the rescue warning')
     for bad in (b'writes=1000-7C000,94000-FE000;', b'writes=1000-94000;', b'writes=FA000-FF000;', b'writes=;',
                 b'writes=12;'):
         k, d = F.update_mode_status(b'OPENUV5R-UPDATE-MODE/1 ' + bad, None)
