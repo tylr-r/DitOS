@@ -85,6 +85,10 @@
         <button data-key="MENU"><i data-icon="menu"></i><span id="menuLabel">Menu</span></button>
         <button data-key="EXIT"><i data-icon="back"></i>Back</button>
       </div>
+      <div class="duo" id="channelViews" hidden>
+        <button data-key="AB">Browse channels</button>
+        <button data-key="AB" data-hold id="details">Details</button>
+      </div>
       <div class="trio" id="navigation" hidden>
         <button data-key="UP"><i data-icon="up"></i><span>Up</span></button>
         <button data-key="DOWN"><i data-icon="down"></i><span>Down</span></button>
@@ -101,15 +105,16 @@
 <dialog id="guide">
   <div class="row"><h2>Controls &amp; shortcuts</h2><button data-close aria-label="Close"><i data-icon="x"></i></button></div>
   <p>Only the simulator changes. No real radio is connected.</p>
+  <p>In single view, tap A/B to browse and hold it for half a second for details. Use the rocker to preview a memory, Menu to tune, or Exit to cancel. A custom A/B hold action takes priority. In dual view A/B switches sides.</p>
   <p>Quick Menu opens with Menu on the radio. Pick a numbered row or use the rocker and Menu. All settings opens the full menu.</p>
   <p>Smart scan checks for replies more often for 12 seconds, then gives busy channels more visits. Three quick bursts close together or 20 seconds of steady, noisy FM audio trigger a one-minute pause. Compare Voice and Static on Pine Ridge for 30 seconds each. Clear skips ends the pause. In Spectrum, set the range and step, then click Scan range. The top trace scrolls with the receiver. The waterfall covers the entire range. Gold marks show previous signals and the green cursor shows the current frequency. Signal graph tracks the current frequency.</p>
   <div id="shortcuts"></div>
-  <p>RX ONLY means the channel cannot transmit. The green RX timer shows how long the receiver has been open, including any noise. After a signal ends, a time next to the channel shows how long ago it was heard. The red triangle means the demo has no radio calibration.</p>
+  <p>RX ONLY means the channel cannot transmit. Green RX means the receiver is open. After a signal ends, a time next to the channel shows how long ago it was heard. The red triangle means the demo has no radio calibration.</p>
 </dialog>
 <dialog id="tools">
   <div class="row"><h2>More tools</h2><button data-close aria-label="Close"><i data-icon="x"></i></button></div>
   <div class="toolgrid">
-    <button data-key="AB">Switch A/B</button><button data-key="VM">Channel / VFO</button>
+    <button data-key="AB">A/B</button><button data-key="VM">Channel / VFO</button>
     <button data-key="EQ">Side key (=)</button><button data-key="LAMP">Cycle light</button><button id="save">Save LCD image</button>
   </div>
   <label for="battery">Simulated battery</label>

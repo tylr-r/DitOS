@@ -5,6 +5,9 @@
 
 enum { MANUAL, SWEEP, CHECK, LISTEN, TAIL };
 static uint8_t band_state, band_edit;
+/* Snapshot the rolling trace. Paint one strip per tick so probing and key
+ * polling can run between transfers. The history ring stays in place. */
+static uint8_t trace[BINS], plot_head, stripes_left;
 static uint32_t band_lo, band_hi, band_cursor, band_marks[8];
 static uint32_t draft[2], place;
 static uint16_t elapsed, consecutive;
@@ -25,7 +28,7 @@ static void release_band(void)
 {
 	if (RADIO_ProbeListening()) RADIO_ProbeListen(0);
 	BAND_Release();
-	band_state = band_edit = 0;
+	band_state = band_edit = stripes_left = 0;
 }
 
 static void spectrum_leave(void)
@@ -124,12 +127,14 @@ static void scan_draw(bool full)
 		return;
 	}
 	if (full || redraw)
-		frame("BAND SCAN", "2 STOP  0 SKIP  1 CLR");
+		frame("BAND SCAN", "2 STOP 0 SKIP 1 CLR");
 	UI_PrintPadded(UI_FormatFreq(b, band_cursor), 2, 16, COLOR_TEXT, COLOR_BG, 9);
 	UI_PrintString("MHZ", 60, 16, COLOR_DIM, COLOR_BG, 1);
 	UI_PrintPadded(band_state == LISTEN ? "RX" : band_state == TAIL ? "WAIT" : frozen ? "HOLD" : "SCAN",
-	               96, 16, INK, COLOR_BG, 5);
-	waterfall(samples.band.row[0], head, samples.band.next);
+	               96, 16, band_state == LISTEN ? COLOR_RX : INK, COLOR_BG, 4);
+	for (unsigned i = 0; i < BINS; i++) trace[i] = samples.band.next[i];
+	plot_head = head;
+	stripes_left = 9;
 	ST7735S_FillRect(2, 64, 123, 3, COLOR_BG);
 	for (unsigned i = 0; i < 8 && band_marks[i]; i++)
 		ST7735S_FillRect(2 + 3 * column(band_marks[i]), 64, 3, 3, COLOR_WARN);

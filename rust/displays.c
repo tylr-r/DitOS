@@ -8,10 +8,11 @@
 #include "ui/theme.h"
 
 extern uint32_t sweep_frequency(uint32_t center, uint8_t bin, uint32_t step);
-extern void waterfall(const uint8_t *rows, uint8_t newest, const uint8_t *trace);
+extern void waterfall(const uint8_t *rows, uint8_t newest, const uint8_t *trace, uint8_t stripe);
 extern void strength_graph(const uint8_t *samples);
 
-#define INK RGB565(95,232,198)
+#include "menu_style.h"
+#define INK menu_focus()
 enum { BINS = 41, ROWS = 16, SAMPLES = 60 };
 static union {
 	struct { uint8_t row[ROWS][BINS], next[BINS]; } band;
@@ -43,7 +44,7 @@ static void frame(const char *name, const char *legend)
 	ST7735S_FillRect(0, 0, 128, 128, COLOR_BG);
 	UI_TitleBar(name, frozen ? "HOLD" : "LIVE");
 	ST7735S_FillRect(0, 113, 128, 1, COLOR_FAINT);
-	UI_PrintString(legend, 2, 118, COLOR_INFO, COLOR_BG, 1);
+	UI_PrintString(legend, 7, 116, COLOR_DIM, COLOR_BG, 1);
 	redraw = false;
 }
 
@@ -118,16 +119,21 @@ static AppsResult_t spectrum_tick(bool full)
 	}
 	if (band_state) {
 		if (RADIO_Probing()) scan_step();
-		if (full || redraw || gAppsUptimeMs - last >= 120u) scan_draw(full);
+		if (full || redraw || (!stripes_left && gAppsUptimeMs - last >= 120u))
+			scan_draw(full);
+		if (stripes_left) {
+			waterfall(samples.band.row[0], plot_head, trace, 9 - stripes_left);
+			stripes_left--;
+		}
 		return APPS_STAY;
 	}
 	if (full || redraw) {
-		frame("SPECTRUM", "1 SPAN 2 SCAN 3 RANGE");
+		frame("SPECTRUM", "1SPAN  2SCAN  3EDIT");
 		UI_PrintString(UI_FormatFreq(b, center), 2, 16, COLOR_TEXT, COLOR_BG, 1);
 		UI_PrintString("MHZ", 60, 16, COLOR_DIM, COLOR_BG, 1);
 		UI_PrintString(spans[zoom], 98, 16, COLOR_INFO, COLOR_BG, 1);
 		UI_PrintString("CENTER", 2, 103, COLOR_DIM, COLOR_BG, 1);
-		waterfall(samples.band.row[0], head, 0);
+		waterfall(samples.band.row[0], head, 0, 0);
 		dbm(latest, 78, 103);
 	}
 	if (frozen || !RADIO_Probing()) return APPS_STAY;
@@ -143,7 +149,7 @@ static AppsResult_t spectrum_tick(bool full)
 			for (unsigned j = 0; j < BINS; j++)
 				samples.band.row[head][j] = samples.band.next[j];
 			bin = 0;
-			waterfall(samples.band.row[0], head, 0);
+			waterfall(samples.band.row[0], head, 0, 0);
 			dbm(latest, 78, 103);
 			break;
 		}
@@ -174,7 +180,7 @@ static AppsResult_t graph_tick(bool full)
 	bool update = !frozen && gAppsUptimeMs - last >= 200;
 	if (!full && !redraw && !update) return APPS_STAY;
 	if (full || redraw) {
-		frame("SIGNAL", frozen ? "MENU RUN     0 RESET" : "MENU HOLD    0 RESET");
+		frame("SIGNAL", frozen ? "MENU RUN    0 RESET" : "MENU HOLD   0 RESET");
 		UI_PrintString(UI_FormatFreq(b, gVfo.freq), 4, 16, COLOR_TEXT, COLOR_BG, 1);
 		UI_PrintString("MHZ", 62, 16, COLOR_DIM, COLOR_BG, 1);
 		UI_PrintString("NOW", 4, 29, COLOR_DIM, COLOR_BG, 1);

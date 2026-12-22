@@ -4,6 +4,14 @@
 #include "ui/helper.h"
 #include "ui/theme.h"
 #include "ui/status.h"
+#ifdef RUST_HOME
+#include "menu_style.h"
+#define MENU_RIGHT 121
+#else
+#define MENU_RIGHT 125
+#define menu_focus() COLOR_ACCENT
+#define menu_ink() COLOR_TEXT
+#endif
 
 /* Where the parts of the panel are. ui/screen_menu.h has the layout itself.
  * The screen is not cleared before it is drawn, so between them these parts have to cover every row of the panel.
@@ -88,20 +96,26 @@ void UI_MenuDraw(const UiMenu_t *m, bool full)
 		for (int r = 0; r < UI_MENU_ROWS; r++) {
 			uint8_t y = (uint8_t)MENU_ROW_Y(r);
 			bool sel = m->top + r == m->sel;
-			uint16_t bg = sel ? COLOR_ACCENT : COLOR_BG;
+			uint16_t bg = sel ? menu_focus() : COLOR_BG;
 
 			if (!all && m->top == s_menu_drawn.top && !sel && s_menu_drawn.top + r != s_menu_drawn.sel)
 				continue;                  /* not a row that changed: neither the one selected now nor the one before */
+			#ifdef RUST_HOME
+			ST7735S_FillRect(0, y - 2, 4, MENU_ROW_H, COLOR_BG);
+			ST7735S_FillRect(4, y - 2, 120, MENU_ROW_H, bg);
+			ST7735S_FillRect(124, y - 2, 4, MENU_ROW_H, COLOR_BG);
+#else
 			ST7735S_FillRect(0, (uint8_t)(y - 2), 128, MENU_ROW_H, bg);
+#endif
 			if (m->top + r >= m->count)
 				continue;                  /* past the last item: only its background, so the rows of a longer page before it are cleared */
 			if (m->num[r])
 				UI_PrintString(UI_FormatDec(n, m->num[r], 2), 6, y,
-				               sel ? COLOR_TEXT : m->hidden[r] ? COLOR_WARN : COLOR_DIM, bg, 1);
-			UI_PrintString(m->name[r] ? m->name[r] : "", m->num[r] ? 22 : 6, y, COLOR_TEXT, bg, 1);   /* no number: from the left */
+				               sel ? menu_ink() : m->hidden[r] ? COLOR_WARN : COLOR_DIM, bg, 1);
+			UI_PrintString(m->name[r] ? m->name[r] : "", m->num[r] ? 22 : 6, y, sel ? menu_ink() : COLOR_TEXT, bg, 1);   /* no number: from the left */
 			if (m->right[r])
-				UI_PrintString(m->right[r], (uint8_t)(125 - 6 * text_len(m->right[r])), y,
-				               sel ? COLOR_TEXT : COLOR_DIM, bg, 1);
+				UI_PrintString(m->right[r], (uint8_t)(MENU_RIGHT - 6 * text_len(m->right[r])), y,
+				               sel ? menu_ink() : COLOR_DIM, bg, 1);
 		}
 	}
 
@@ -113,7 +127,14 @@ void UI_MenuDraw(const UiMenu_t *m, bool full)
 		uint8_t up = *note ? 7 : 0;
 
 		ST7735S_FillRect(0, (uint8_t)MENU_VALUE_Y, 128, MENU_VALUE_H, COLOR_BG);   /* everything below the rule */
+		#ifdef RUST_HOME
+		ST7735S_FillRect(0, MENU_RULE_Y, 128, 1, *value ? COLOR_FAINT : COLOR_BG);
+		if (!m->warn && !m->edit)
+			fg = menu_focus();
+		if (len && len <= 10 && (m->edit || m->warn)) {
+#else
 		if (len <= 10) {
+#endif
 			uint8_t x = (uint8_t)((128 - 12 * len) / 2);
 			UI_PrintString(value, x, (uint8_t)(107 - up), fg, COLOR_BG, 2);
 			if (m->cursor >= 0)

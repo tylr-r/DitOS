@@ -24,7 +24,7 @@ document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.da
 const keypad = [
   ['MENU', 5, 'Enter', 'Menu or select'], ['UP', 6, 'ArrowUp', 'Up / next channel'],
   ['DOWN', 7, 'ArrowDown', 'Down / previous channel'], ['EXIT', 8, 'Escape', 'Back / cancel'],
-  ['AB', 3, 'a', 'Switch sides', 'A/B'], ['VM', 2, 'v', 'Switch channel / manual', 'V/M'],
+  ['AB', 3, 'a', 'A/B', 'A/B'], ['VM', 2, 'v', 'Switch channel / manual', 'V/M'],
   ['LAMP', 4, 'l', 'Cycle light'], ['EQ', 0, '=', 'Assigned action', '='],
   ...[...'123*4560789#'].map((k, i) => [k, 9 + i, k, k === '#' ? 'Function' : k]),
 ];
@@ -223,6 +223,8 @@ function hint() {
     return 'Set a range to scan, or use Pan and Span to explore manually.';
   }
   if (radio.screen === 3 && radio.quick === 4) return 'The latest signal reading is on the right.';
+  if (radio.screen === 1 && radio.quick === 7) return 'Up and Down preview channels. Tune selects one. Back cancels.';
+  if (radio.screen === 1 && radio.quick === 8) return 'These are the current settings. Back returns to the radio.';
   if (radio.screen === 1 && radio.quick) return 'Use the rocker and Select, or press a numbered key.';
   if (radio.screen === 1) return 'Use Up and Down to move. Select opens the highlighted item.';
   if (radio.screen === 3 && activity) return 'Select tunes the radio to the highlighted call.';
@@ -287,16 +289,23 @@ function render(status) {
   write($('#rxInfo'), sweeping ? sweepInfo() : scanning && radio.smart && !$('#sourceLabel').hidden ? scanInfo() :
     band && radio.demoBand ? 'Demo stations surround the tuned frequency.' :
     graph ? 'Simulate a call to see the signal rise and fall.' :
-    radio.trx && !radio.ptt ? 'Receiving. RX shows elapsed time on the radio.' :
+    radio.trx && !radio.ptt ? 'Receiving a simulated signal.' :
     'Simulate a call, then check Activity for its duration.');
   $('.led').classList.toggle('active', (!!radio.trx || (sweeping && radio.band.listening)) && !radio.ptt);
   keys.get('LAMP').b.classList.toggle('lit', !!radio.lamp);
-  write($('#menuLabel'), band && radio.band.edit ? 'Confirm' : band || graph ? (radio.frozen ? 'Resume' : 'Hold') :
+  const browsing = radio.screen === 1 && radio.quick === 7;
+  const details = radio.screen === 1 && radio.quick === 8;
+  $('#channelViews').hidden = !radio.browser || !!radio.screen || scanning || !!radio.entry || !!radio.function;
+  $('#details').hidden = !radio.details || !radio.monitor;
+  const ab = keys.get('AB').b;
+  ab.title = radio.browser ? 'Browse channels (A)' + (radio.details ? ' · Hold for details (Shift+A)' : '') : 'Switch sides (A)';
+  ab.setAttribute('aria-label', ab.title);
+  write($('#menuLabel'), browsing ? 'Tune' : details ? 'Done' : band && radio.band.edit ? 'Confirm' : band || graph ? (radio.frozen ? 'Resume' : 'Hold') :
     scanning ? 'Keep' : radio.screen || radio.entry ? 'Select' : 'Menu');
   if (radio.screen !== 3) activity = false;
   if (radio.screen === 3 && radio.quick === 1) activity = true;
-  $('#navigation').hidden = !radio.screen && !scanning;
-  $('#settings').hidden = !(radio.screen === 1 && radio.quick);
+  $('#navigation').hidden = details || (!radio.screen && !scanning);
+  $('#settings').hidden = !(radio.screen === 1 && radio.quick && radio.quick <= 6);
   for (const key of ['UP', 'DOWN']) {
     const b = $('#navigation [data-key=' + key + ']');
     b.hidden = graph || sweeping;
@@ -373,6 +382,19 @@ async function settle(ms, completed = () => true) {
     await delay(25);
   }
 }
+// Send one long press through the same firmware debounce path as the keypad.
+async function holdAB() {
+  if (!radio.monitor) return press('AB');
+  const before = radio.keysDone;
+  await send('!key AB 650');
+  await settle(0, () => radio.keysDone !== before);
+}
+let abPressed;
+const abKey = keys.get('AB').b;
+abKey.addEventListener('pointerdown', () => { abPressed = performance.now(); });
+abKey.addEventListener('pointercancel', () => { abPressed = undefined; });
+abKey.addEventListener('contextmenu', e => e.preventDefault());
+
 async function press(...names) {
   while (names.length) {
     const group = names.splice(0, radio.monitor ? 5 : 1);
@@ -484,7 +506,10 @@ document.addEventListener('click', event => {
   if (b.hasAttribute('data-close')) b.closest('dialog').close();
   if (b.dataset.key) {
     b.closest('dialog')?.close();
-    run(() => press(b.dataset.key));
+    const longAB = b.hasAttribute('data-hold') ||
+      (b === abKey && event.detail && performance.now() - abPressed >= 500);
+    abPressed = undefined;
+    run(longAB ? holdAB : () => press(b.dataset.key));
   }
   if (event.detail && document.activeElement === b) b.blur();
 });
@@ -570,7 +595,8 @@ document.addEventListener('keydown', e => {
   if (!name && e.key !== ' ') return;
   e.preventDefault();
   if (e.repeat) return;
-  if (name) run(() => press(name));
+  if (name === 'AB' && e.shiftKey) run(holdAB);
+  else if (name) run(() => press(name));
   else talk('a', true);
 });
 document.addEventListener('keyup', e => { if (e.key === ' ') talk('a', false); });

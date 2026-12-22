@@ -82,27 +82,37 @@ mod lcd {
     }
 
     #[no_mangle]
-    pub unsafe extern "C" fn waterfall(rows: *const u8, newest: u8, trace: *const u8) {
+    pub unsafe extern "C" fn waterfall(rows: *const u8, newest: u8, trace: *const u8, stripe: u8) {
         // SAFETY: the sweep controller owns 16 complete rows of 41 bins each.
         let data = unsafe { &*rows.cast::<[[u8; BINS]; ROWS]>() };
         // SAFETY: a scan supplies 41 rolling samples. Manual mode passes null.
         let line = if trace.is_null() { &data[newest as usize & 15] }
                    else { unsafe { &*trace.cast::<[u8; BINS]>() } };
         let focus = if trace.is_null() { 20 } else { 40 };
-        plot(27, 123, 37, |x, y| {
-            let col = x / 3;
-            let raw = line.get(col).copied().unwrap_or(0);
-            let high = level(raw, 35) as usize;
-            if y == 36 - high { 0xffcd }
-            else if y > 36 - high { if col == focus { 0x67bb } else { 0x0499 } }
-            else if x == 3 * focus + 1 { 0x67bb }
-            else if y % 12 == 0 || x % 30 == 1 { 0x2126 }
-            else { 0x0842 }
-        });
-        plot(67, 123, 32, |x, y| {
-            let row = (newest as usize + y/2) & 15;
-            heat(data[row].get(x/3).copied().unwrap_or(0))
-        });
+        // Manual refresh draws the entire plot. During a sweep, draw at
+        // most eight scanlines before returning to the receiver and keypad.
+        if trace.is_null() || stripe < 5 {
+            let top = stripe * 8;
+            let height = if trace.is_null() { 37 } else { (37 - top).min(8) };
+            plot(27 + top, 123, height, |x, row| {
+                let y = top as usize + row;
+                let col = x / 3;
+                let raw = line.get(col).copied().unwrap_or(0);
+                let high = level(raw, 35) as usize;
+                if y == 36 - high { 0xffcd }
+                else if y > 36 - high { if col == focus { 0x67bb } else { 0x0499 } }
+                else if x == 3 * focus + 1 { 0x67bb }
+                else if y % 12 == 0 || x % 30 == 1 { 0x2126 }
+                else { 0x0842 }
+            });
+        }
+        if trace.is_null() || (5..9).contains(&stripe) {
+            let top = stripe.saturating_sub(5) * 8;
+            plot(67 + top, 123, if trace.is_null() { 32 } else { 8 }, |x, y| {
+                let row = (newest as usize + (top as usize + y)/2) & 15;
+                heat(data[row].get(x/3).copied().unwrap_or(0))
+            });
+        }
     }
 
     #[no_mangle]

@@ -4,6 +4,9 @@
 #include "app/audiolink.h"
 #if MON_ENABLE
 #include "app/version.h"
+#ifdef DITOS_BATTERY_LOG
+#include "app/battery.h"
+#endif
 #include "app/updater.h"
 #include "app/remset.h"
 #include "bt/bt.h"
@@ -216,6 +219,16 @@ static bool run(const char *s)
 		*o++ = ' ';
 		o = phex(o, gBtMic.last_slip_ok, 5);
 		*o = 0;
+		MON_Line(b);
+		return true;
+	}
+#endif
+#ifdef DITOS_BATTERY_LOG
+	/* Read cached ADC data. A monitor sample must not start a conversion. */
+	if (is(s, "battery")) {
+		o = phex(put(b, "@battery "), BATTERY_Millivolts(), 4);
+		o = phex(put(o, " "), BATTERY_Percent(), 2);
+		phex(put(o, " "), BATTERY_Charging(), 1);
 		MON_Line(b);
 		return true;
 	}

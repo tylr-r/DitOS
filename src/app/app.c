@@ -2015,13 +2015,19 @@ static void menu_change(int i, int dir)
 
 #ifdef RUST_HOME
 #include "quick.h"
+#include "channels.h"
 #endif
 
 static void draw_menu(void)
 {
 #ifdef RUST_HOME
 	if (s_quick) {
-		quick_draw();
+		if (s_quick == Q_CHANNELS)
+			browser_draw(-1);
+		else if (s_quick == Q_DETAILS)
+			details_draw();
+		else
+			quick_draw(gVfo.squelch);
 		return;
 	}
 #endif
@@ -2058,8 +2064,12 @@ static void draw_menu(void)
 			m.right[r] = i < SEC_TOP ? rng[i] : 0;
 		}
 		if (m.sel < SEC_TOP) {             /* "14 ITEMS" */
+#ifdef RUST_HOME
+			m.value = "";  /* The range beside each section already identifies its contents. */
+#else
 			copy_text(put_num(b, (unsigned)sec_len(m.sel)), " ITEMS", 7);
 			m.value = b;
+#endif
 		} else
 			m.value = VERSION_Show();
 	} else {
@@ -2897,11 +2907,65 @@ static bool key_fn(KEY_Code_t k, bool held)
 	}
 }
 
+#ifdef RUST_HOME
+static void open_channels(bool details)
+{
+	s_menu_edit = 0;
+	s_menu_sec = -1;
+	s_quick = details ? Q_DETAILS : Q_CHANNELS;
+	if (!details) {
+		s_browser.count = 0;
+		if (s_xf_ok)
+			channel_window(&s_browser, s_mr ? s_ch : -1, 0, browser_next);
+	}
+	go(SCREEN_MENU);
+}
+
+static void browser_key(KEY_Code_t k)
+{
+	if (k == KEY_ACT_EXIT || k == KEY_ACT_AB || (s_quick == Q_DETAILS && k == KEY_ACT_MENU)) {
+		go(SCREEN_MAIN);
+		return;
+	}
+	if (s_quick != Q_CHANNELS || !s_browser.count)
+		return;
+	if (k == KEY_ACT_UP || k == KEY_ACT_DOWN) {
+		int before = s_browser.selected;
+		int top = s_browser.slots[0];
+		channel_window(&s_browser, 0, k == KEY_ACT_UP ? -1 : 1, browser_next);
+		if (!s_redraw)
+			browser_draw(s_browser.slots[0] == top ? before : -1);
+	} else if (k == KEY_ACT_MENU) {
+		int n = s_browser.slots[s_browser.selected];
+		if (s_mr && n == s_ch) {
+			go(SCREEN_MAIN);
+			return;
+		}
+		/* channel_set inherits this side's manual squelch and step. */
+		if (!s_mr) {
+			s_vfo_keep[s_active] = gVfo;
+			s_vfo_kept[s_active] = true;
+		}
+		if (!channel_set(n))
+			return;
+		s_mr = true;
+		RADIO_Apply();
+		go(SCREEN_MAIN);
+	}
+}
+#endif
+
 static void key_main(KEY_Code_t k)
 {
 	int d;
 
 	if (KEY_IS_LONG(k) && !s_entry_len && !s_tscan && !SCAN_Active()) {
+#ifdef RUST_HOME
+		if (KEY_BASE(k) == KEY_ACT_AB && !watch_mode() && !s_key_act[K_AB]) {
+			open_channels(true);
+			return;
+		}
+#endif
 		key_fn(KEY_BASE(k), true);
 		return;
 	}
@@ -2988,6 +3052,12 @@ static void key_main(KEY_Code_t k)
 	} else if (k == KEY_ACT_LAMP)
 		lamp_step();
 	else if (k == KEY_ACT_AB || k == KEY_ACT_VM) {
+#ifdef RUST_HOME
+		if (k == KEY_ACT_AB && !watch_mode()) {
+			open_channels(false);
+			return;
+		}
+#endif
 		menu_change(k == KEY_ACT_AB ? M_AB : M_MEM, 0);
 		changed();
 	}
@@ -4030,7 +4100,10 @@ static void key_menu(KEY_Code_t k)
 
 #ifdef RUST_HOME
 	if (s_quick) {
-		quick_key(k, d);
+		if (s_quick == Q_CHANNELS || s_quick == Q_DETAILS)
+			browser_key(k);
+		else
+			quick_key(k, d);
 		return;
 	}
 #endif
@@ -4186,21 +4259,37 @@ void APP_MonKey(KEY_Code_t k, uint16_t ms)
 	s_mon_w++;
 }
 
+/* The first poll starts a virtual press or gap. Its tick predates the event and
+ * can exceed the whole press during an LCD refresh. Always sample it again. */
+static bool mon_interval_done(uint16_t *left)
+{
+	static bool started;
+	if (!started) {
+		started = true;
+		return false;
+	}
+	if (*left > APP_TICK_MS) {
+		*left -= APP_TICK_MS;
+		return false;
+	}
+	*left = 0;
+	started = false;
+	return true;
+}
+
 /* the key held for the PC now, else what the keypad says */
 static KEY_Code_t mon_key(KEY_Code_t raw)
 {
 	uint16_t *ms = &s_mon_keys[s_mon_r % MON_KEYS].ms;
 
 	if (s_mon_gap) {
-		s_mon_gap = s_mon_gap > APP_TICK_MS ? (uint16_t)(s_mon_gap - APP_TICK_MS) : 0;
+		(void)mon_interval_done(&s_mon_gap);
 		return raw;
 	}
 	if (s_mon_r == s_mon_w)
 		return raw;
 	raw = s_mon_keys[s_mon_r % MON_KEYS].k;
-	if (*ms > APP_TICK_MS)
-		*ms = (uint16_t)(*ms - APP_TICK_MS);
-	else {
+	if (mon_interval_done(ms)) {
 		s_mon_r++;
 		s_mon_gap = MON_GAP_MS;
 	}
@@ -4216,6 +4305,10 @@ static bool key_holds(KEY_Code_t k)
 {
 	if (k == KEY_STAR || k == KEY_ACT_LAMP)
 		return true;
+#ifdef RUST_HOME
+	if (s_screen == SCREEN_MAIN && k == KEY_ACT_AB && !watch_mode() && !s_entry_len && !s_tscan && !SCAN_Active())
+		return true;
+#endif
 	if (s_screen == SCREEN_MENU && k == KEY_ACT_EXIT)
 		return menu_on_app() && !s_menu_del && !s_menu_num_len;
 	return s_screen == SCREEN_MAIN && (KEY_Digit(k) >= 0 || k == KEY_HASH || (k == KEY_ACT_AB && s_key_act[K_AB])
@@ -5030,7 +5123,16 @@ static void key_action(uint8_t a)
 		else
 			scan_start(+1);
 		break;
-	case KA_AB:    key_main(KEY_ACT_AB); break;
+	case KA_AB:
+#ifdef RUST_HOME
+		/* A button explicitly mapped to A/B still switches sides. */
+		if (!s_entry_len && !s_tscan && !SCAN_Active()) {
+			side_switch();
+			break;
+		}
+#endif
+		key_main(KEY_ACT_AB);
+		break;
 	case KA_VM:    key_main(KEY_ACT_VM); break;
 	case KA_BW:    key_main(KEY_ACT_BW); break;
 	case KA_LAMP:  lamp_step(); break;

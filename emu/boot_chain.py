@@ -301,7 +301,10 @@ def main():
                                        reply=max(0, 12000 - age) if calls else 0,
                                        weight=max(1, calls >> (age // 180000)) if calls and age < 900000 else 0))
 
-            return dict(band=band, tracks=tracks, quick=number('s_quick'), instruments='LOCAL_BAND' in sysm,
+            return dict(band=band, tracks=tracks, quick=number('s_quick'),
+                        browser='s_browser' in sysm and bool(number('s_one')),
+                        details='s_browser' in sysm and bool(number('s_one')) and
+                                not bus.read(sysm['s_key_act'] + 4, 1)[0], instruments='LOCAL_BAND' in sysm,
                         noteMs=number('s_note_ms', 4) if 's_note_ms' in sysm else None,
                         scanning=bool(number('s_scan_active')), holding=bool(number('s_scan_hold')),
                         smart=bool(number('s_smart_scan')), turns=number('s_priority_turn', 4),

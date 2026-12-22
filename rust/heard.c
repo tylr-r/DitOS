@@ -5,6 +5,7 @@
 #include "ui/helper.h"
 #include "ui/status.h"
 #include "ui/theme.h"
+#include "menu_style.h"
 
 _Static_assert(HEARD_MAX == 7 && LCD_WIDTH == 128 && LCD_HEIGHT == 128, "check the Rust layout");
 extern void heard_draw(bool full, uint8_t selected, uint32_t now);
@@ -30,14 +31,14 @@ void heard_frame(const char *title, const char *columns, const char *keys)
 	UI_TitleBar(title, "");
 	UI_PrintString(columns, 1, 15, COLOR_DIM, COLOR_BG, 1);
 	ST7735S_FillRect(0, 113, LCD_WIDTH, 1, COLOR_FAINT);
-	UI_PrintString(keys, 1, 118, COLOR_INFO, COLOR_BG, 1);
+	UI_PrintString(keys, 7, 116, COLOR_DIM, COLOR_BG, 1);
 }
 
 void heard_print(uint8_t y, const char *text, bool highlight)
 {
-	uint16_t bg = highlight ? RGB565(95, 232, 198) : COLOR_BG;
+	uint16_t bg = highlight ? menu_focus() : COLOR_BG;
 	ST7735S_FillRect(1, y - 2, 126, 2, bg);
-	UI_PrintString(text, 1, y, highlight ? COLOR_BG : COLOR_TEXT, bg, 1);
+	UI_PrintString(text, 1, y, highlight ? menu_ink() : COLOR_TEXT, bg, 1);
 	ST7735S_FillRect(1, y + 8, 126, 1, bg);
 }
 

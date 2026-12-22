@@ -67,7 +67,7 @@ mod screen {
             // SAFETY: all three strings are static and NUL-terminated.
             unsafe {
                 heard_frame(c"ACTIVITY".as_ptr().cast(), c"  CH / MHZ   LEN  AGO".as_ptr().cast(),
-                            c"MENU TUNE     0 CLEAR".as_ptr().cast());
+                            c"MENU TUNE   0 CLEAR".as_ptr().cast());
             }
         }
         for index in 0..7 {

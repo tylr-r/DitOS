@@ -12,14 +12,14 @@ static void check_quick(const char *dir)
 
 	for (s_quick = 1; s_quick <= Q_SETTINGS; s_quick++) {
 		s_redraw = s_quick == 1;
-		quick_draw();
+		quick_draw(4);
 		if (s_quick == 1) {
 			snprintf(path, sizeof path, "%s/quick.ppm", dir);
 			dump(path);
 		}
 		for (int y = 13; y < LCD_HEIGHT; y++) {
 			for (int x = 0; x < LCD_WIDTH; x++) {
-				if (x >= 5 && x < 123 && y < 124)
+				if (x >= 4 && x < 124 && y < 124)
 					continue;
 				/* Full-width background fills and the horizontal divider are intentional. */
 				if (y == 98 || fb[y][x] == COLOR_BG || fb[y][x] == COLOR_ACCENT)

@@ -16,12 +16,12 @@ include Makefile
 
 # The linked regions include alignment and the keep area reserved by firmware.ld.
 LDFLAGS += --print-memory-usage
-FW_SHOW := rust07
+FW_SHOW := rust08
 # A tag, distance and hash can overflow the 40-byte build field with -dirty.
 ifneq ($(findstring -dirty,$(FW_BUILD)),)
 FW_BUILD := $(shell git rev-parse --short=7 HEAD)-dirty$(if $(CFG_HEX),-c$(CFG_HEX))
 endif
-FW_BUILD := $(FW_BUILD)-r07
+FW_BUILD := $(FW_BUILD)-r08
 $(BUILD)/src/main.o $(BUILD)/src/app/app.o $(BUILD)/src/app/program.o: rust/Makefile
 $(BUILD)/src/main.o $(BUILD)/src/app/app.o $(BUILD)/src/app/program.o: CFLAGS += -DDITOS_IDLE_MS=10
 $(BUILD)/src/app/version.o $(BUILD)/src/radio/txlock.o: rust/Makefile
@@ -32,10 +32,12 @@ RUST_FLAGS := --edition=2021 --crate-type lib --emit=obj -C panic=abort -C opt-l
 RUST_OBJ := $(BUILD)/rust/heard.o
 
 # The single-channel view belongs to the system, separate from the HEARD slot.
-HOME_OBJ := $(BUILD)/rust/home.o $(BUILD)/rust/instruments.o $(BUILD)/rust/displays.o
+HOME_OBJ := $(BUILD)/rust/channels.o $(BUILD)/rust/home.o $(BUILD)/rust/instruments.o $(BUILD)/rust/displays.o
 $(BUILD)/rust/displays.o: CFLAGS += -DTHEME_DYNAMIC
 -include $(BUILD)/rust/displays.d
-$(BUILD)/src/app/app.o $(BUILD)/src/ui/screen_main.o: CFLAGS += -DRUST_HOME -Irust
+$(BUILD)/src/app/monitor.o: CFLAGS += -DDITOS_BATTERY_LOG
+$(BUILD)/src/app/monitor.o: rust/Makefile
+$(BUILD)/src/app/app.o $(BUILD)/src/ui/screen_main.o $(BUILD)/src/ui/screen_menu.o: CFLAGS += -DRUST_HOME -Irust
 $(BUILD)/rust/%.o: rust/%.rs
 	@mkdir -p $(dir $@)
 	$(PI_RUSTC) $(RUST_FLAGS) --target pi32v2-unknown-none $< -o $@
@@ -64,7 +66,10 @@ HOST_SRC := rust/preview.c src/ui/screen_main.c src/ui/screen_menu.c src/ui/scre
             src/app/weather.c rust/heard.c
 .PHONY: preview sim sizes
 preview:
+	$(PYTHON) -B tests/ditos_host.py
 	@mkdir -p $(PREVIEW)
+	$(HOST_RUSTC) --edition=2021 --test rust/channels.rs -o $(PREVIEW)/channel-tests
+	$(PREVIEW)/channel-tests
 	$(HOST_RUSTC) --edition=2021 --test rust/instruments.rs -o $(PREVIEW)/instrument-tests
 	$(PREVIEW)/instrument-tests
 	$(PYTHON) tests/scan_view_host.py
@@ -94,6 +99,10 @@ sim: all
 .PHONY: idle-check
 idle-check: all $(PREVIEW)/demo.bin
 	$(PYTHON) -B rust/idle_emu.py $(BUILD) $(ISA) $(TOOLCHAIN) $(PREVIEW)/demo.bin
+
+.PHONY: scan-check
+scan-check: all $(PREVIEW)/demo.bin
+	node rust/smoke.mjs $(BUILD) $(ISA) $(TOOLCHAIN) $(PREVIEW)/demo.bin --scan-check
 
 .PHONY: smoke
 smoke: all $(PREVIEW)/demo.bin

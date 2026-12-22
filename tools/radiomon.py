@@ -170,7 +170,26 @@ def cpu_sample(port):
     raise RuntimeError('No complete !state reply from the radio.')
 
 
-def watch_cpu(name, count):
+def battery_sample(port):
+    """Return millivolts, estimated percent and charging flag from DitOS rust08."""
+    port.write(b'!battery\r\n')
+    end = time.monotonic() + 3
+    sample = None
+    while time.monotonic() < end:
+        line = port.readline().decode('ascii', 'replace').strip()
+        if line.startswith('@err'):
+            raise RuntimeError('Battery logging requires DitOS rust08 or newer.')
+        match = re.fullmatch(r'@battery ([0-9A-F]{4}) ([0-9A-F]{2}) ([01])', line)
+        if match:
+            sample = tuple(int(value, 16) for value in match.groups())
+        if line == '@ok' and sample is not None:
+            if not sample[0] or sample[1] > 100:
+                raise RuntimeError('No valid battery reading. Wait for the first ADC sample.')
+            return sample
+    raise RuntimeError('No complete !battery reply from the radio.')
+
+
+def watch_port(name, count, interval, battery=False):
     import serial
     with serial.Serial(baudrate=115200, timeout=0.3, write_timeout=2) as port:
         port.dtr = port.rts = False
@@ -178,13 +197,19 @@ def watch_cpu(name, count):
         port.open()
         port.reset_input_buffer()
         i = 0
+        started = time.monotonic()
+        if battery:
+            print('elapsed_s,millivolts,estimated_percent,charging', flush=True)
         while True:
             start = time.monotonic()
-            print(stamp(), cpu_sample(port), flush=True)
+            if battery:
+                print(round(start - started, 1), *battery_sample(port), sep=',', flush=True)
+            else:
+                print(stamp(), cpu_sample(port), flush=True)
             i += 1
             if i == count:
                 return
-            time.sleep(max(0, start + 1 - time.monotonic()))
+            time.sleep(max(0, start + interval - time.monotonic()))
 
 
 def main():
@@ -193,6 +218,10 @@ def main():
     cpu = sub.add_parser('cpu', help='watch CPU load directly over the programming cable')
     cpu.add_argument('--port', required=True)
     cpu.add_argument('--count', type=int, help='stop after this many samples (default: until Ctrl+C)')
+    battery = sub.add_parser('battery', help='log battery readings to CSV (DitOS rust08+)')
+    battery.add_argument('--port', required=True)
+    battery.add_argument('--interval', type=int, default=60, help='seconds between samples')
+    battery.add_argument('--count', type=int, help='stop after this many samples')
     s = sub.add_parser('serve')
     s.add_argument('--port', default='COM7')
     s.add_argument('--baud', type=int, default=115200)
@@ -202,11 +231,13 @@ def main():
     lg = sub.add_parser('log')
     lg.add_argument('-n', type=int, default=40)
     a = ap.parse_args()
-    if a.what == 'cpu':
+    if a.what in ('cpu', 'battery'):
+        if a.what == 'battery' and a.interval < 1:
+            ap.error('--interval must be positive')
         if a.count is not None and a.count < 1:
             ap.error('--count must be positive')
         try:
-            watch_cpu(a.port, a.count)
+            watch_port(a.port, a.count, getattr(a, 'interval', 1), a.what == 'battery')
         except KeyboardInterrupt:
             pass
         except (OSError, RuntimeError, ImportError) as e:
