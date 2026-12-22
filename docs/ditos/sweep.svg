@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="398" height="218" viewBox="0 0 398 218" role="img" aria-labelledby="title desc">
+  <title id="title">SPECTRUM SCAN / EMULATOR · 56.4% fewer instructions</title>
+  <desc id="desc">rust08 used 16.05M and rust10 used 7.00M. 802 frequency checks  ·  420 to 425 MHz.</desc>
+  <rect width="398" height="218" rx="12" fill="#0f1926"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#f1f6fb">
+    <text x="22" y="30" font-size="12" font-weight="bold" letter-spacing="1.25" fill="#6acbff">SPECTRUM SCAN / EMULATOR</text>
+    <text x="20" y="79" font-size="44" font-weight="bold" letter-spacing="-1.8">56.4%</text>
+    <text x="156" y="77" font-size="18" font-weight="bold">fewer instructions</text>
+    <g font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14">
+      <text x="22" y="116" fill="#d4dfeb">rust08</text>
+      <rect x="91" y="104" width="204" height="14" rx="2" fill="#243346"/>
+      <rect x="91" y="104" width="204.00" height="14" rx="2" fill="#97abc0"/>
+      <text x="376" y="116" text-anchor="end" fill="#d4dfeb" font-weight="bold">16.05M</text>
+      <text x="22" y="153" fill="#d4dfeb">rust10</text>
+      <rect x="91" y="141" width="204" height="14" rx="2" fill="#243346"/>
+      <rect x="91" y="141" width="88.92" height="14" rx="2" fill="#6acbff"/>
+      <text x="376" y="153" text-anchor="end" fill="#6acbff" font-weight="bold">7.00M</text>
+    </g>
+    <path d="M22 175H376" stroke="#324256"/>
+    <text x="22" y="199" font-size="14" fill="#bacadc">802 frequency checks  ·  420 to 425 MHz</text>
+  </g>
+</svg>

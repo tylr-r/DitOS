@@ -1,5 +1,31 @@
 # Reverse-engineering notes (stock v0.27, `app.bin` at 0x01E00100)
 
+## DitOS performance
+
+### Spectrum Scan in the emulator
+
+The NRFB builds at `91782fe` (rust08) and `22047f6` (rust10) swept a quiet range from 420 through 425 MHz in 12.5 kHz steps. Each pass included both endpoints. The emulator checked the frequency and the 3,200 µs receiver wait at every step.
+
+| Build | Checks | Waterfall strips | Instructions over two passes |
+| --- | ---: | ---: | ---: |
+| rust08 | 802 | 192 | 16,049,014 |
+| rust10 | 802 | 192 | 6,995,566 |
+
+For this comparison we adapted the [sweep test](../rust/sweep_emu.py) to open a temporary range. Starting at 3,800 ms, send a 70 ms keypress every 400 ms. Use **Menu → 3 → 3** on rust08 or **Menu → 3 → 4** on rust10, then **420 → Menu → 425 → Menu**. Raise the simulated timeout to 22 seconds. Count instructions from entry to probe 3 until entry to probe 805 to exclude startup. Both runs made two probes per tick. The standard `make -f rust/Makefile sweep-check` uses a separate 256-probe test described below.
+
+The emulator advances its clock for receiver waits and skips physical display latency. The 56.4% reduction applies to instruction count. To compare elapsed time, use the [hardware timing procedure](../rust/README.md#sweep-timing).
+
+### Quiet Home on the radio
+
+We sampled the [application loop](../rust/README.md#quiet-listening-in-rust07) over USB on one 5RMINI NRFB V1.7. Both builds stayed on the same quiet channel. We took five readings before opening the menus and five more after returning Home, a little over two seconds apart.
+
+| Build | First five readings (%) | After returning Home (%) | Mean |
+| --- | --- | --- | ---: |
+| rust06 | 80, 79, 79, 79, 79 | 80, 80, 79, 79, 79 | 79.3% |
+| rust07 | 26, 26, 26, 26, 26 | 26, 26, 26, 26, 26 | 26.0% |
+
+The share of time inside `APP_Tick` fell by 53.3 percentage points, or 67.2% relative to rust06. That time includes hardware waits. The scheduler can still spend time waiting outside the loop, so this measurement cannot predict battery life.
+
 ## DitOS rust10 Spectrum Scan
 
 The NRFB demo ran the same 256 quiet probes in `rust/sweep_emu.py` with the same receiver waits, two probes per tick and the same display schedule. The rust09 build at `d2b794c` used 5,079,389 emulated instructions. The rust10 development build used 2,149,214, about 58% fewer. It computes the bar height once per bin per row, reuses repeated waterfall rows and copies complete RGB565 rows into the existing LCD DMA buffers. The test counts instructions between probe entries 3 and 259, excluding the initial frame setup.

@@ -12,6 +12,19 @@ DitOS shows one channel at a time by default. The name is large, with the exact 
 
 This experimental fork of [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) uses Rust for the home screen, channel browser and activity log alongside the original C firmware. To watch two channels, go to **All Settings → Scan → Watch Mode**.
 
+## Performance
+
+<p>
+  <img src="docs/ditos/sweep.svg" width="398" alt="Spectrum Scan in the emulator used 16.05 million instructions in rust08 and 7.00 million in rust10, a 56.4% reduction.">
+  <img src="docs/ditos/idle.svg" width="398" alt="On the test radio, quiet Home spent 79.3% of the time in the application loop in rust06 and 26.0% in rust07, a 67.2% reduction.">
+</p>
+
+**Spectrum Scan saved over 9 million instructions in two passes.** In the emulator, rust08 and rust10 each checked 401 frequencies per pass with the same 3.2 ms receiver wait. Rust10 draws whole waterfall rows and reuses identical ones. We still need to compare sweep speed and weak-signal reception on the radio.
+
+**On a quiet channel, the test radio spent 26.0% of its time in the application loop**, down from 79.3%. Rust07 runs the loop every 10 ms while listening on Home and switches back to 2 ms when a signal or keypress arrives. The [USB monitor](rust/README.md#cpu-over-usb) includes time spent waiting for hardware. We haven’t measured battery life.
+
+[Benchmark data and test conditions](docs/RE-NOTES.md#ditos-performance) · [Measure a sweep over USB](rust/README.md#sweep-timing)
+
 ## Try it without a radio
 
 On an Apple Silicon Mac, install the Xcode Command Line Tools, Python 3.10 or newer, and Node.js. The setup script downloads the compiler, emulator and SDK libraries into `build/`.
@@ -72,8 +85,6 @@ The test radio has booted rust08. The rust09 and rust10 scan changes have only r
 The [ditos-rust07 checkpoint](https://github.com/tylr-r/DitOS/tree/ditos-rust07) booted on one **5RMINI NRFB** with hardware **V1.7** and original firmware **V0.05**. The upstream web flasher builds the original firmware. This NRFB needs the V0.05 loader. Do not use NRF or NRFB V0.04 images on it.
 
 Read the [DitOS build notes](rust/README.md#checks), [backup options](docs/DUMP.md) and [recovery guide](docs/TESTING.md) before testing hardware. A CHIRP backup covers channels and settings only.
-
-With Home open on the same quiet channel, the application loop took **79.3% of the time in rust06 and 26.0% in rust07** (ten readings per build). The [USB monitor](rust/README.md#cpu-over-usb) includes hardware waits in that figure. Battery life hasn’t been measured.
 
 This build omits the broadcast FM receiver to free memory. Two-way FM and narrow FM remain available. See the [US transmit settings](rust/README.md#us-transmit-default) for fresh and saved configurations.
 

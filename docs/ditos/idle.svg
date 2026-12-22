@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="398" height="218" viewBox="0 0 398 218" role="img" aria-labelledby="title desc">
+  <title id="title">QUIET HOME / TEST RADIO · 67.2% less time in the loop</title>
+  <desc id="desc">rust06 used 79.3% and rust07 used 26.0%. Share of elapsed time  ·  10 readings per build.</desc>
+  <rect width="398" height="218" rx="12" fill="#0f1926"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#f1f6fb">
+    <text x="22" y="30" font-size="12" font-weight="bold" letter-spacing="1.25" fill="#63e6ae">QUIET HOME / TEST RADIO</text>
+    <text x="20" y="79" font-size="44" font-weight="bold" letter-spacing="-1.8">67.2%</text>
+    <text x="156" y="77" font-size="18" font-weight="bold">less time in the loop</text>
+    <g font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14">
+      <text x="22" y="116" fill="#d4dfeb">rust06</text>
+      <rect x="91" y="104" width="204" height="14" rx="2" fill="#243346"/>
+      <rect x="91" y="104" width="161.77" height="14" rx="2" fill="#97abc0"/>
+      <text x="376" y="116" text-anchor="end" fill="#d4dfeb" font-weight="bold">79.3%</text>
+      <text x="22" y="153" fill="#d4dfeb">rust07</text>
+      <rect x="91" y="141" width="204" height="14" rx="2" fill="#243346"/>
+      <rect x="91" y="141" width="53.04" height="14" rx="2" fill="#63e6ae"/>
+      <text x="376" y="153" text-anchor="end" fill="#63e6ae" font-weight="bold">26.0%</text>
+    </g>
+    <path d="M22 175H376" stroke="#324256"/>
+    <text x="22" y="199" font-size="14" fill="#bacadc">Share of elapsed time  ·  10 readings per build</text>
+  </g>
+</svg>
