@@ -1,6 +1,6 @@
 # UV-5R Mini Rust prototype
 
-On this Mac, double-click **Open Simulator.command** in the project folder. It opens the local demo in your browser. If it starts a server, keep that Terminal window open. Press Ctrl+C in that window to stop it.
+On this Mac, double-click **tools/Open Simulator.command** in the project folder. It opens the local demo in your browser. If it starts a server, keep that Terminal window open. Press Ctrl+C in that window to stop it.
 
 The demo starts on **Pine Ridge, 146.52000 MHz**. Click a channel to tune to it, or choose **Manual tuning**, enter a frequency in MHz and click **Tune**. The four sample channels are fictional and receive-only. No radio is connected.
 

@@ -25,7 +25,7 @@ make -f rust/Makefile demo
 
 The simulator opens in your browser with four fictional receive-only channels. Click **Simulate signal** for a three-second call. The simulator shows signal strength without playing audio.
 
-Keep Terminal open while you use it. Press **Ctrl+C** to stop. Next time, double-click **Open Simulator.command**.
+Keep Terminal open while you use it. Press **Ctrl+C** to stop. Next time, double-click **tools/Open Simulator.command**.
 
 ## Two ways to scan
 
@@ -47,7 +47,7 @@ Open **Menu → 6 → System → Button Map**. These optional assignments put bo
 
 The demo starts with **Activity** on tap. Updates keep your saved assignments.
 
-You can also change buttons, display settings and the startup picture over the programming cable without reflashing. Turn the radio on normally, double-click **Open DitOS Settings.command** on your Mac and choose **Use cable** in Chrome.
+You can also change buttons, display settings and the startup picture over the programming cable without reflashing. Turn the radio on normally, double-click **tools/Open DitOS Settings.command** on your Mac and choose **Use cable** in Chrome.
 
 ## Hardware and testing
 

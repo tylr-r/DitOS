@@ -18,7 +18,7 @@
 /* The fast clock's timer rate: 160 MHz / 64 is 2.5 MHz, but that is arithmetic, not a measurement (system.c's
  * Timer 2 is on the crystal outside the FM radio; the FM's own rate is measured against its interrupt, bcast.c).
  * Level 1 is therefore refused in the shipped build until a person measures it on a radio and sets this to 1
- * (testing.md, "PERF"). The host test builds both. */
+ * (docs/hardware-checklist.md, "PERF"). The host test builds both. */
 #ifndef PERF_FAST_MEASURED
 #define PERF_FAST_MEASURED 0
 #endif

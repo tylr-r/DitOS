@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-root = Path(__file__).resolve().parent / 'web'
+root = Path(__file__).resolve().parent.parent / 'web'
 handler = partial(SimpleHTTPRequestHandler, directory=str(root))
 # Keep the same browser origin so channel drafts survive a launcher restart.
 try:

@@ -1,6 +1,6 @@
 # To test on a radio
 
-What is written but nobody has tried on a radio yet, as of 2026-11-30. Tick a box when it works; write what happened next to it when it doesn't. How to flash, and the risks: [docs/TESTING.md](docs/TESTING.md).
+What is written but nobody has tried on a radio yet, as of 2026-11-30. Tick a box when it works; write what happened next to it when it doesn't. How to flash, and the risks: [docs/TESTING.md](TESTING.md).
 
 Transmit tests: into a dummy load or on a band you may use, lowest power.
 
@@ -25,7 +25,7 @@ For a radio that has not run an image in parts (core, system, apps) before. It r
 - \[-\] It starts as fast as before
 - \[-\] Switch off. Hold PTT-A + `=`, switch on: `UPDATE...` shows
 - [ ] A full cable update from there works (**prove this before testing any patch**)
-  - \[x\] NRFB V0.05, one radio (2026-12-10): works on the second try; the first stopped in the loader fetch (step 4, before any flash write) and the radio started as before after a power cycle ([UPDATE-MODE](docs/UPDATE-MODE.md))
+  - \[x\] NRFB V0.05, one radio (2026-12-10): works on the second try; the first stopped in the loader fetch (step 4, before any flash write) and the radio started as before after a power cycle ([UPDATE-MODE](UPDATE-MODE.md))
 - [ ] Receive, transmit, menu, settings and channels are as before
 - [ ] Every app opens: APPS, BLUETOOTH, ABOUT → SYSTEM INFO
 - [ ] After a day of use: no restarts, nothing odd on the screen
@@ -166,7 +166,7 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] Each VFO keeps its own squelch
 - [ ] Battery save and sleep; wakes for a call
 - [ ] Automatic battery full voltage: with no saved reference, it starts near 7.7 V. Leave the radio awake at a steady load through a full charge; a higher voltage sustained for 60 s raises the reference, which survives off/on. Check that unplugging, transmit recovery, sleep and load changes do not learn a brief peak. Nothing is learned while
-      it counts as charging: after a full charge, unplug and leave it awake for a few minutes. See [BATTERY-AUTO-FULL](docs/BATTERY-AUTO-FULL.md).
+      it counts as charging: after a full charge, unplug and leave it awake for a few minutes. See [BATTERY-AUTO-FULL](BATTERY-AUTO-FULL.md).
 - [ ] The battery icon agrees with the percentage: four bars at 100 %, and it loses them as the percentage drops
 - [ ] BATT RESET (switch on with = held): shows the voltage that reads 100 %; MENU, MENU: RESET, FULL 7.6V or 7.7V, also after off and on
 - [ ] Sleep overnight on a full battery: what BATTERY says in the evening and the morning (before 2026-11-29 the battery was empty by morning)
@@ -679,7 +679,7 @@ The default gray for the side not in use is brighter (issue 72):
 
 - [ ] In daylight the side not in use can be read, and still looks different from the selected side
 
-Optional [UI+ font downloads](assets/fonts/uploadable/README.md), host-checked against the FNT1 browser parser
+Optional [UI+ font downloads](../assets/fonts/uploadable/README.md), host-checked against the FNT1 browser parser
 and C reader; the upload path has not been tried on a radio with these files:
 
 - [ ] Upload UI+ 9x12 for channel names: a 12-character name fits; inspect both sides and the single-VFO view

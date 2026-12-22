@@ -13,7 +13,7 @@ Read this before you change anything. It's the context a human contributor build
 - Two kinds of radio, both `Hardware:V1.7`: **NRF** (stock V0.27, the main target) and **NRFB** (stock V0.04). They
   have the same board but a different flash layout.
 - Status: it runs daily on one NRF radio; releases on a web page that builds, flashes and updates. What has been tried on a radio and what is left:
-  [docs/ROADMAP.md](docs/ROADMAP.md), [testing.md](testing.md).
+  [docs/ROADMAP.md](docs/ROADMAP.md), [hardware checklist](docs/hardware-checklist.md).
 
 ## Rules (don't break these)
 
@@ -185,7 +185,7 @@ then `tools/lift/lift.py --variant nrfb`.
 
 - Small commits, one subject each. Messages look like `area: what changed` (e.g. `tools/lift: …`, `update mode: …`,
   `docs: …`). Work on a branch and open a pull request.
-- Keep `testing.md` up to date in the same change: anything new or rewritten that a person must try on a radio or phone
+- Keep `docs/hardware-checklist.md` up to date in the same change: anything new or rewritten that a person must try on a radio or phone
   gets a box; tick only what a person has tried.
 - Update the docs in the same change: the ROADMAP row's status, and the findings in RE-NOTES. Docs are short, plain
   English, with a table where it helps.

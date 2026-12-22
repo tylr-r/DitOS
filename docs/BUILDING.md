@@ -63,8 +63,8 @@ should end with `ALL OK`.
 the radio runs: with `--from` a system update is a few KB. A new app needs a line in `src/module/modules.def`
 (then `python tools/mkapi.py`); so does a function an app uses for the first time.
 
-On Windows, `build.bat` in the repo folder does the same in one step (double-click it, or run it from a terminal;
-extra arguments go to make, e.g. `build.bat ENABLE_CHIRP=0`). It expects MSYS2 at `C:\msys64` and the toolchain at
+On Windows, `tools\build.bat` does the same in one step (double-click it, or run it from a terminal;
+extra arguments go to make, e.g. `tools\build.bat ENABLE_CHIRP=0`). It expects MSYS2 at `C:\msys64` and the toolchain at
 `E:/toolchains/pi32v2-llvm/bin`; set `MSYS_BIN` or `TOOLCHAIN` first if yours are elsewhere.
 
 Other targets:

@@ -29,4 +29,4 @@ as validated for all conditions. The change affects dwell, not frequency/channel
 `python tests/scan_candidate_host.py --sanitize` executes the production app scheduler and scan timer
 with controlled receiver events: mode eligibility, carrier at the short deadline, fading, tone/audio
 arrival, full wrong-tone budget, resume modes, skip/restart, and FAST_SCAN on/off. Target sizes and
-platform limitations are recorded in `testing.md`.
+platform limitations are recorded in `docs/hardware-checklist.md`.

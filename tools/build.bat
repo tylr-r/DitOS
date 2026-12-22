@@ -1,7 +1,7 @@
 @echo off
 rem Builds the cable update file build\open-uv5r-mini.ufw (docs/BUILDING.md has the details).
 rem Change these two lines if your MSYS2 or toolchain are somewhere else, or set them before running.
-rem Extra arguments go to make, e.g.  build.bat ENABLE_CHIRP=0
+rem Extra arguments go to make, e.g.  tools\build.bat ENABLE_CHIRP=0
 if not defined MSYS_BIN set "MSYS_BIN=C:\msys64\usr\bin"
 if not defined TOOLCHAIN set "TOOLCHAIN=E:/toolchains/pi32v2-llvm/bin"
 
@@ -16,7 +16,7 @@ if not exist "%TOOLCHAIN%" (
 
 rem MSYS2 goes at the end of PATH, so Windows Python and gcc are still found first.
 set "PATH=%PATH%;%MSYS_BIN%"
-pushd "%~dp0"
+pushd "%~dp0.." || exit /b 1
 if "%~1"=="" (
 	"%MSYS_BIN%\make.exe" ufw TOOLCHAIN=%TOOLCHAIN%
 ) else (

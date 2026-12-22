@@ -66,4 +66,4 @@ remaining; program-flash headroom must not be mistaken for RAM headroom.
 - The NRF UFW passes CRC, pinned loader, write-range and stock-byte checks.
 - The broader `make check` stops in unchanged `appdata_host` on macOS Clang's rejection of embedded section
   attributes. Full-image key emulation was not run: this checkout lacks the native pi32v2 tools/ISA checkout needed by `keys_emu.mjs`.
-- Physical button timing, expiry and scan-speed checks are pending in testing.md. This build has not been flashed.
+- Physical button timing, expiry and scan-speed checks are pending in docs/hardware-checklist.md. This build has not been flashed.

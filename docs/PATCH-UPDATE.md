@@ -5,7 +5,7 @@ PTT-A + `=`. The full cable update stays as it is: for the first install, for an
 stock and for repair.
 
 **Status:** apps and system updates have gone into one radio this way (Sean's, since 2026-11-29, layout 3). The shelf is tested on the PC and in the
-emulator only. What is left to try: [testing.md](../testing.md).
+emulator only. What is left to try: [hardware checklist](hardware-checklist.md).
 
 ## The image's parts
 

@@ -9,7 +9,7 @@ usage:
 Steps, each one checked:
   1. unpack the stock .ufw (tools/jl_ufw_unpack.py)
   2. generate build/stock/app.S from the stock app.bin (tools/mkasm.py), unless --source is given
-  3. assemble and link it with clang + ld.lld (matching/stock.ld)       -> build/stock/app.rebuilt.bin
+  3. assemble and link it with clang + ld.lld (tools/matching/stock.ld)       -> build/stock/app.rebuilt.bin
   4. pack it into the stock .ufw (tools/mkufw.py)                        -> build/stock-rebuilt-v0.27.ufw
   5. add the pinned L2 loader with MM9PDY's published to-stock patch     -> build/stock-rebuilt-v0.27-flashable.ufw
      (for an unmodified source this must equal the patch's recorded result)
@@ -78,7 +78,7 @@ def main():
     # 3
     obj, elf, rebuilt = (os.path.join(st, n) for n in ('app.o', 'app.elf', 'app.rebuilt.bin'))
     run(os.path.join(tc, 'clang'), '--target=pi32v2', '-c', src, '-o', obj)
-    run(os.path.join(tc, 'ld.lld'), '-T', os.path.join(ROOT, 'matching', 'stock.ld'), obj, '-o', elf)
+    run(os.path.join(tc, 'ld.lld'), '-T', os.path.join(HERE, 'matching', 'stock.ld'), obj, '-o', elf)
     run(os.path.join(tc, 'llvm-objcopy'), '-O', 'binary', elf, rebuilt)
     identical = open(rebuilt, 'rb').read() == open(stock_app, 'rb').read()
     print('app.bin rebuilt from source is %s the stock app.bin' % ('IDENTICAL to' if identical else 'DIFFERENT from'))

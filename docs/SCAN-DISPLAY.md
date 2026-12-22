@@ -26,4 +26,4 @@ and VFO. It also checks redraw cadence/clock wrap and receive/hold/TX/start/stop
 `python tests/ui_preview.py` checks pixel bounds and incremental/full redraw parity for both sides,
 single/dual layouts, all three display modes and 999/999. Preview images are in `docs/scan-display/`.
 Host checks cannot establish real scan throughput; compare the same list on hardware. A related UI+
-version boots on one NRF; this upstream-font version has not been flashed. Sizes are in `testing.md`.
+version boots on one NRF; this upstream-font version has not been flashed. Sizes are in `docs/hardware-checklist.md`.

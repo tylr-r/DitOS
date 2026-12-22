@@ -19,7 +19,7 @@ interface and passing the ported versions of its own tests.
 These come from `AGENTS.md` and are not negotiable.
 
 1. Never flash anything to a radio, and never write that a build is safe to flash or "works on a radio". Say what ran: on the PC,
-   in the emulator, or not at all. Only a person ticks a box in `testing.md`.
+   in the emulator, or not at all. Only a person ticks a box in `docs/hardware-checklist.md`.
 2. Never commit Baofeng code or anything derived from it (`firmware/` and `build/` stay out of git).
 3. Never cross NRF and NRFB. Never erase `PRCT` or `VM`. Never touch `src/core/` or `src/update/` unless the task names it, and keep
    `tests/flasher_guard.py` passing.
@@ -55,7 +55,7 @@ say so.
   `tests/userapp_host.mjs` and `tests/radio_host.py`.
 - **Level B, emulator.** `node tests/<thing>_emu.mjs`, using the built image (`build/site`, `../pi32v2-isa`). Run these when the
   toolchain is there. If it is not, say "not run: no toolchain" and do not guess.
-- **Level C, a radio.** You never run these. Write the steps as unticked boxes in `testing.md` for a person.
+- **Level C, a radio.** You never run these. Write the steps as unticked boxes in `docs/hardware-checklist.md` for a person.
 
 Every phase gate below needs: (1) a test that fails first, shown in your report (paste the failing line), (2) the same test
 passing, (3) `make check` passing, (4) the checks `AGENTS.md` lists for the files you touched, (5) the previous phases' tests
@@ -202,7 +202,7 @@ Tests:
 - `tests/io_host.c`: the clock is refused during a link, programming and an update; restored on leave and power-off. The timer
   rate and the delay-loop constant are radio measurements, not host facts.
 - Re-run `python emu/boot_chain.py --isa ../pi32v2-isa` (AGENTS.md asks for it after wire or ADC changes). Real sampling quality is
-  a Level C check: add boxes to `testing.md`.
+  a Level C check: add boxes to `docs/hardware-checklist.md`.
 
 ### Phase 4: real-time session, receive overlay, sidetone, guarded RF; port the p3 CW build
 
@@ -239,12 +239,12 @@ Tests to build:
 - Mutation: remove one refusal check on a copy and expect the table test to fail.
 - Third-party check: build a minimal CW example app with the site's app maker (`node tests/userapp_host.mjs` style) and no core
   changes beyond this phase.
-- Hardware boxes in `testing.md`, unticked: the bench list from `BENCH-TEST.md`. Do not tick any.
+- Hardware boxes in `docs/hardware-checklist.md`, unticked: the bench list from `BENCH-TEST.md`. Do not tick any.
 
 ### Phase 5: docs and release hygiene
 
 Work: update `docs/MAKE-APPS.md` (tier table, `APP_RF`, `APP_NEEDS`, compatibility rules, example apps), `docs/ROADMAP.md` rows,
-`docs/RE-NOTES.md` findings, `testing.md`, `web/lib/news.js`, and fold your results into `APP-API-PLAN.md` (update the budget table
+`docs/RE-NOTES.md` findings, `docs/hardware-checklist.md`, `web/lib/news.js`, and fold your results into `APP-API-PLAN.md` (update the budget table
 and the checklist in section 10 to match what is now enforced).
 
 Test: `tests/api_doc_host.py` checks every function in `modules.def` is either documented in `MAKE-APPS.md` or listed as frozen.
@@ -269,7 +269,7 @@ add a trivial function, and show `make check` passes; then break the order and s
 3. The mutation results table (what you broke, what failed).
 4. The p3 table: each old test, its replacement, pass or fail.
 5. The final API numbers: `fn` count, `gap` count, `var` bytes, `api.baseline` length, slots left.
-6. Open decisions for the owner, and unticked boxes added to `testing.md`.
+6. Open decisions for the owner, and unticked boxes added to `docs/hardware-checklist.md`.
 7. One line stating plainly that nothing was run on a radio.
 
 ## 8. Definition of done
@@ -322,7 +322,7 @@ Do these before Phase 3.
 4. **Reword the Phase 2 criterion** as in `APP-API-PLAN.md` section 14: an app that calls `SYS_Feature` installs on a system that
    has `SYS_Feature` but lacks a feature, and runs with it off. Add that test with a fake system (the loader's real rule against a
    table that does not have the member) and a second case showing a system without `SYS_Feature` refuses the app, as it must.
-5. **Add the input hardware boxes to `testing.md`** if not there: claimed PTT-A and PTT-B on a bench radio, EXIT leaves, PTT is
+5. **Add the input hardware boxes to `docs/hardware-checklist.md`** if not there: claimed PTT-A and PTT-B on a bench radio, EXIT leaves, PTT is
    voice again after leave, the power switch still turns the radio off. Unticked.
 
 Then Phase 3 (serial session), leaving app storage for the owner.

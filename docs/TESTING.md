@@ -3,7 +3,7 @@
 **Flashing firmware can leave a radio unusable. You do it at your own risk.** Our firmware runs on one radio (NRF, stock
 V0.27 before). No build is known to be safe to flash.
 
-What nobody has tried on a radio yet is listed in [testing.md](../testing.md).
+What nobody has tried on a radio yet is listed in [hardware checklist](hardware-checklist.md).
 
 ## Before the first time
 

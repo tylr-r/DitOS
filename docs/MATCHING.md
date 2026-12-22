@@ -13,7 +13,7 @@ and a pi32v2-isa checkout. It takes about 2 minutes and stops at the first step 
 | Step | Output | Check |
 | --- | --- | --- |
 | Source from `app.bin` (`tools/mkasm.py`) | `build/stock/app.S` | each text line assembles to the stock bytes; the rest stays `.byte` (data, block openers, encodings the assembler would shorten) |
-| clang + ld.lld (`matching/stock.ld`) | `build/stock/app.rebuilt.bin` | identical to stock `app.bin` (490,184 bytes) |
+| clang + ld.lld (`tools/matching/stock.ld`) | `build/stock/app.rebuilt.bin` | identical to stock `app.bin` (490,184 bytes) |
 | `tools/mkufw.py` | `build/stock-rebuilt-v0.27.ufw` | identical to the stock file, sha256 `811b4b37…9128` |
 | + the loader from MM9PDY's patch 1.1.0 | `build/open-uv5r-mini-nrf-v0.27-flashable.ufw` | identical to the published to-stock image, sha256 `adaef30b…5670` |
 | `tools/flashcheck.py` | | the flasher's image checks pass |
