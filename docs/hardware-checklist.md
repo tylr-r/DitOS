@@ -7,6 +7,13 @@ Record the build and radio revision with each result. Read the [testing guide](T
 - [x] rust07 booted. Ten quiet Home samples per build averaged 79.3% in rust06 and 26.0% in rust07, including waits.
 - [x] Read back Smart Scan on tap, Spectrum Scan on double-tap and Monitor on hold. Other button assignments were unchanged.
 - [x] Cable taps started both scans. Twelve samples showed twelve different memory positions in Smart Scan and twelve distinct frames in Spectrum Scan. Exit restored the original tuning in both. Spectrum missed one 80 ms cable Exit and accepted a 440 ms retry.
+- [x] rust08 booted on the same NRFB. Cable tests opened Channels and Details.
+
+## Pending on rust09
+
+- [ ] Select two short ranges with different steps. Verify the last step and wrap at each band boundary, the change of title and the reset of the waterfall.
+- [ ] Compare Adaptive with Full using two known signals. Check that an extra visit leaves the regular sweep in place.
+- [ ] Save from the keypad and read over USB. Edit over USB, restart normally, then confirm the selection, names, steps and mode. Check that channels and other settings are unchanged.
 
 ## Pending on rust08
 

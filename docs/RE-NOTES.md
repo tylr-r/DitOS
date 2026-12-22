@@ -1,5 +1,11 @@
 # Reverse-engineering notes (stock v0.27, `app.bin` at 0x01E00100)
 
+## DitOS rust09 Spectrum Scan
+
+The scan plan occupies two 32-byte records at 0xAA00 through 0xAA3F in the user settings sector. The 44-byte plan contains two pairs of 10 Hz limits, two nine-byte name fields, eight step indices, a selection mask and the Adaptive flag. A four-byte checksum covers the plan. Missing or invalid records load the defaults. The eight recent detections live in RAM.
+
+The remote settings header advertises `bands=1`. Read with `!bands` or write the entire plan with `!bands` followed by a space and 88 uppercase hex digits. Only idle Home accepts writes. The settings page compares a separate read with the requested bytes. A browser test saved a renamed range and Full mode, then a fresh emulator process loaded both from the saved external flash image.
+
 ## DitOS scan input on NRFB V0.05
 
 On rust07, an 80 ms cable Exit failed to close Spectrum Scan. The monitor

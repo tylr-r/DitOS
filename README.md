@@ -43,7 +43,9 @@ On single-channel Home, **tap A/B** to browse. The dot marks the tuned channel. 
 
 **Smart Scan (Menu → 2)** revisits busy channels more often. For 12 seconds after a call, it gives that channel extra checks for a reply. In the simulator, choose a channel under **Send to** and click **Simulate signal**. Press **Menu** to stay on the channel or **0** to skip it.
 
-**Spectrum Scan (Menu → 3 → 2)** sweeps a frequency range. It pauses on a signal, marks recent finds in gold and resumes after half a second of quiet. In the simulator, open **Spectrum**, set **146.400 to 146.600 MHz** in **5 kHz** steps and click **Scan range**. Send a signal to **146.450 MHz** and watch the sweep stop there.
+**Spectrum Scan (Menu → 3 → 2)** sweeps 2 Meter, 70 cm and GMRS by default in rust09. Press **3** in Spectrum to choose bands. Use **Menu** to toggle a row and **Exit** to save and scan. You can also set up [two custom ranges and a different step for each band](rust/README.md#spectrum-scan).
+
+**Adaptive** rechecks a recent signal every 16 steps when one is available. The regular sweep keeps its place. Choose **Full** to check each frequency once per pass. Both modes pause on a signal, mark recent finds in gold and resume after half a second of quiet.
 
 Both scans can skip repeated short bursts and persistent FM static. A long call alone won’t trigger the filter. It looks for 20 consecutive seconds of high noise and little change in audio level. [The thresholds are experimental](rust/README.md#long-fm-transmissions).
 
@@ -63,7 +65,7 @@ You can also change buttons, display settings and the startup picture over the p
 
 ## Hardware and testing
 
-The rust08 candidate has only run in the simulator. See the [DitOS roadmap](docs/DITOS-ROADMAP.md) and [hardware checklist](docs/hardware-checklist.md).
+The test radio has booted rust08. The rust09 scan changes have only run in the simulator. See the [DitOS roadmap](docs/DITOS-ROADMAP.md) and [hardware checklist](docs/hardware-checklist.md).
 
 The [ditos-rust07 checkpoint](https://github.com/tylr-r/DitOS/tree/ditos-rust07) booted on one **5RMINI NRFB** with hardware **V1.7** and original firmware **V0.05**. The upstream web flasher builds the original firmware. This NRFB needs the V0.05 loader. Do not use NRF or NRFB V0.04 images on it.
 

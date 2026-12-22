@@ -1,4 +1,4 @@
-# DitOS rust08 for the UV-5R Mini
+# DitOS rust09 for the UV-5R Mini
 
 After [setup](#fresh-apple-silicon-checkout), double-click **tools/Open Simulator.command** in the project folder. It opens the local demo in your browser. If it starts a server, keep that Terminal window open. Press Ctrl+C in that window to stop it.
 
@@ -22,7 +22,7 @@ Press **Menu** and use the rocker to choose a row. Press Menu again to open it, 
 | --- | --- | --- |
 | 1 | Activity | Select a call to tune to it. Press 0 to clear history. |
 | 2 | Smart Scan | Choose a channel under **Send to** and click **Simulate signal**. Press Menu to keep the find, 0 to skip it, 1 to clear skips or Exit to return to the start. |
-| 3 | Spectrum | Pan with the rocker, press 1 to change span or 0 to recenter. Press 2 for Spectrum Scan or 3 to set the limits. |
+| 3 | Spectrum | Pan with the rocker, press 1 to change span or 0 to recenter. Press 2 for Spectrum Scan or 3 to choose bands. Press 4 for a one-time range. |
 | 4 | Signal Graph | Simulate a call and watch the current and peak dBm readings. The plot holds 60 samples, newest on the right. Press 0 to reset it. |
 | 5 | Squelch | Adjust the threshold with the rocker. |
 | 6 | All Settings | Open the original numbered settings menu. |
@@ -37,22 +37,38 @@ From the unlocked home screen, tap once to start or stop Smart Scan. The radio w
 
 ## Spectrum Scan
 
-Open **Spectrum**, enter a lower and upper frequency in MHz, pick a step and click **Scan range**. Try **146.400 to 146.600 MHz** in **5 kHz** steps. Set **Send to** to **146.450**, choose **Voice** and click **Simulate signal**. The demo snaps the simulated station to the nearest scanned frequency and shows the result in the field. Choose **Static** and **30 seconds** to test the filter.
+In the simulator, click **Spectrum → Choose bands**. On the radio, open **Menu → 3 → 3**. If a sweep is already running, press **3**. The picker pauses the sweep while you edit.
 
-The top trace scrolls with the last 41 samples. The waterfall shows peaks across the full range, with one row per pass. The green cursor tracks the sweep. Gold marks and the simulator’s **Detected** list track the eight most recent distinct frequencies heard for at least half a second. The list resets when a new sweep session starts.
+| Band | MHz | Default step | Starts selected |
+| --- | --- | --- | --- |
+| Airband | 118 to 137 | 25 kHz | |
+| 2 Meter | 144 to 148 | 5 kHz | Yes |
+| Marine | 156 to 162 | 25 kHz | |
+| VHF | 150 to 174 | 12.5 kHz | |
+| 70 cm | 420 to 450 | 12.5 kHz | Yes |
+| GMRS | 462 to 468 | 12.5 kHz | Yes |
+| Custom 1 | 146.4 to 146.6 | 5 kHz | |
+| Custom 2 | 449 to 450 | 12.5 kHz | |
 
-A strong peak starts a muted check. The chip’s squelch must open before the receiver plays audio. The sweep resumes after half a second of silence. It shares Smart Scan’s burst and FM static filter. A frequency confirmed as noise loses its marker. The simulator shows the receiver state with synthetic signals and does not play sound.
+Use **Up/Down** to highlight a band and **Menu** to include or exclude it. **1** changes the highlighted band's step. Choose 5, 6.25, 10, 12.5 or 25 kHz. **2** switches between Adaptive and Full. Select at least one band. **Exit** saves and scans. **\*** discards edits and starts the saved selection.
 
-On the handset, open **Menu → 3**. The default range uses saved VFO scan limits if present, otherwise up to 1 MHz either side of the starting frequency. Keep both limits in the same supported range, 18–660 or 840–1300 MHz.
+**Adaptive** is the default. After every 16 ordinary steps it can recheck one of the last eight distinct signals, taking turns. A quiet recheck leaves the display alone. **Full** skips these extra checks. Both modes cover the same frequencies. The radio starts with the selected band containing the current frequency when possible, then cycles through the list. Overlapping bands share identical steps. A shorter final step includes the upper limit.
 
-| Key | In Spectrum |
-| --- | --- |
-| 1 | Before scanning, cycle through 200 kHz, 500 kHz and 1 MHz spans. These set scan steps of 5, 12.5 and 25 kHz. |
-| 2 | Start or stop scanning the selected range. |
-| 3 | Set From, then To. Enter MHz with * for the decimal point or adjust with the rocker. Menu confirms each limit and starts scanning after To. Exit cancels entry. |
-| Menu | Pause or resume the sweep. A parked receiver still checks for silence and noise. |
-| 0 / 1 | During a scan, skip a signal or restore skipped frequencies and channels. |
-| Exit | Close Spectrum and restore the original tuning. |
+**Custom bands** let you keep two named ranges. Highlight a custom row and press **3**. Enter each limit in MHz using **\*** for the decimal point, or adjust it with the rocker. Keep both limits within 18 to 660 or 840 to 1300 MHz. Press **Menu** after each limit. Type up to eight characters using the keypad, **\*** to delete and **#** to switch between letters and digits. **Menu** confirms the name and selects the band. Press **Exit** in the list to save.
+
+**Over USB**, stop scanning and return to Home. Open DitOS Settings, connect the cable and choose **Scan bands**. Edit the names, limits, steps, mode and selection. **Save bands** reads the plan back to verify it. The button appears on firmware that supports saved bands. Restarting the browser simulator restores its original demo data.
+
+### During a sweep
+
+The title follows the active band. The trace shows the last 41 samples. The waterfall adds a row every eight samples and clears when the band changes. The amber cursor tracks progress across the band. Gold marks show recent signals that lasted at least half a second. Starting a new session clears the marks.
+
+A strong peak starts a muted check. Squelch must open before audio starts. The scan resumes after half a second of quiet. It shares Smart Scan's noise filter and removes markers for rejected noise. **Menu** pauses or resumes, **0** skips a signal, **1** clears skips and **2** stops scanning. **Exit** leaves Spectrum and restores the original tuning.
+
+### Try a single range
+
+In manual Spectrum, **2** starts the saved selection. **4** lets you enter a temporary range without changing the saved selection. **1** cycles the manual span and sets the step to 5, 12.5 or 25 kHz.
+
+In the simulator, enter **146.400 to 146.600 MHz** in **5 kHz** steps and click **Scan range**. Set **Send to** to **146.450**, choose **Voice** and click **Simulate signal**. Try **Static** for **30 seconds** to check noise rejection. The simulator shows receiver activity without playing audio.
 
 ## Smart Scan
 
@@ -146,9 +162,9 @@ Each region has its own limit. The two 4 KiB buffers for programming and channel
 | `make -f rust/Makefile -j6 sizes` | Links the NRF and NRFB images in `build/rust-fw/` and reports sizes. |
 | `make -f rust/Makefile -j6 ENABLE_DEBUGGING=1 sizes` | Repeats both builds in `build/rust-fw-debug/`. |
 
-On upstream `cd03b36` with the JieLi libraries, the Activity module uses 1,304 of the HEARD slot's 2,048 bytes. The original uses 876. Both reserve 4 bytes of static RAM. The difference includes the layout and formatting changes. Stack use and rust08 hardware behavior remain unmeasured.
+On upstream `cd03b36` with the JieLi libraries, the Activity module uses 1,304 of the HEARD slot's 2,048 bytes. The original uses 876. Both reserve 4 bytes of static RAM. The difference includes the layout and formatting changes. Stack use and rust09 hardware behavior remain unmeasured.
 
-The experimental build displays `rust08`. Quiet single-channel Home reuses its display for up to 250 ms. Keys and receive or transmit transitions update immediately. During reception the meter refreshes at up to 20 Hz. The receiver tick remains 10 ms and the backlight fade remains 750 ms. Routine settings saves are silent. Saving a channel or a name still shows a confirmation, and save failures still trigger an alert. Activity uses HEARD slot 2 with module version 1.1. The original C module remains at 1.0.
+The experimental build displays `rust09`. Quiet single-channel Home reuses its display for up to 250 ms. Keys and receive or transmit transitions update immediately. During reception the meter refreshes at up to 20 Hz. The receiver tick remains 10 ms and the backlight fade remains 750 ms. Routine settings saves are silent. Saving a channel or a name still shows a confirmation, and save failures still trigger an alert. Activity uses HEARD slot 2 with module version 1.1. The original C module remains at 1.0.
 
 For an NRFB that shipped with V0.05, use the `ufw-nrfb05` build target with the matching V0.05 stock file and loader patch. The V0.04 loader is incompatible. A CHIRP backup covers channels and settings only. If the radio fails before it can enter update mode, the programming cable cannot restore it. Review [backup options](../docs/DUMP.md) and [hardware recovery](../docs/TESTING.md) before testing.
 

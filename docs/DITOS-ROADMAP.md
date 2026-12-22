@@ -8,12 +8,16 @@ The test radio is a 5RMINI NRFB with hardware V1.7 and original firmware V0.05. 
 
 The side button is set to Smart Scan on tap, Spectrum Scan on double-tap and Monitor on hold. The [hardware checklist](hardware-checklist.md) separates cable tests from physical button tests.
 
-## Ready for review in rust08
+## Booted on the test radio in rust08
 
 - Browse a zone without retuning. Hold A/B to inspect the current channel.
 - Keep six numbered Quick Menu entries and show squelch in the list. Home stays the same.
 - Split the automatic waterfall redraw across ticks so input and receiver checks can run between strips.
 - Record battery voltage, estimated charge and charging status over the programming cable.
+
+## In the rust09 simulator
+
+[Spectrum Scan](../rust/README.md#spectrum-scan) now cycles through selected bands. It remembers two custom ranges, each band's step and the scan mode. Adaptive revisits recent signals by default. Full makes one pass at a time without extra checks. The keypad and USB settings page edit the same selection.
 
 Run the [simulator and checks](../rust/README.md#checks) before testing a build. The noise test uses simulated audio levels. It cannot establish how well the radio distinguishes weak speech from interference.
 
