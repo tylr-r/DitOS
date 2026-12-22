@@ -200,6 +200,11 @@ static bool run(const char *s)
 		MON_Line(b);
 		return true;
 	}
+	if (is(s, "profile")) {
+		s_why = profile_command(after(s), put(b, "@profile "));
+		if (!s_why) MON_Line(b);
+		return !s_why;
+	}
 	if (is(s, "bands")) {
 		s_why = plan_command(after(s), put(b, "@bands "));
 		if (!s_why) MON_Line(b);

@@ -5,6 +5,7 @@ static char new_name[9];
 static const char *problem;
 static uint8_t choice;
 static bool custom_edit;
+#include "profiles.h"
 
 static void pick_bands(void)
 {
@@ -35,6 +36,7 @@ static void picker_key(KEY_Code_t k)
 	if (k == KEY_ACT_MENU) plan.mask ^= 1u << choice;
 	if (k == KEY_1) plan.step[choice] = (plan.step[choice] + 1u) % BAND_STEPS;
 	if (k == KEY_2) plan.adaptive ^= 1u;
+	if (k == KEY_4) band_edit = PROFILES_LIST;
 	if (k == KEY_3 && choice >= PRESETS) edit_limits(true);
 	if (k == KEY_ACT_EXIT) {
 		if (!plan.mask) { problem = "SELECT A BAND"; return; }
@@ -49,6 +51,7 @@ static void picker_key(KEY_Code_t k)
 
 static void edit_key(KEY_Code_t k)
 {
+	if (band_edit >= PROFILES_LIST) { profile_key(k); return; }
 	if (band_edit == PICKER) { picker_key(k); return; }
 	redraw = true;
 	if (band_edit == RENAME) {
@@ -117,7 +120,7 @@ static void picker_draw(void)
 	for (unsigned i = 0; i < BANDS; i++) {
 		bool sel = i == choice, on = plan.mask & (1u << i);
 		uint16_t bg = sel ? INK : COLOR_BG, fg = sel ? menu_ink() : on ? COLOR_TEXT : COLOR_DIM;
-		unsigned y = 15 + 11*i;
+		unsigned y = 15 + 10*i;
 		if (sel) ST7735S_FillRect(3, y-1, 122, 10, bg);
 		ST7735S_FillRect(6, y+1, 6, 6, sel ? menu_ink() : on ? INK : COLOR_DIM);
 		if (!on) ST7735S_FillRect(7, y+2, 4, 4, bg);
@@ -143,20 +146,20 @@ static void picker_draw(void)
 			}
 		}
 	}
-	ST7735S_FillRect(5, 104, 118, 1, COLOR_FAINT);
-	if (problem) UI_PrintString(problem, 8, 112, COLOR_WARN, COLOR_BG, 1);
-	else {
-		UI_PrintString("1", 6, 112, COLOR_DIM, COLOR_BG, 1);
-		uint8_t x = UI_PrintString(step_labels[plan.step[choice]], 16, 112, INK, COLOR_BG, 1);
-		UI_PrintString("K", x, 112, INK, COLOR_BG, 1);
-		UI_PrintString("2", 61, 112, COLOR_DIM, COLOR_BG, 1);
-		UI_PrintString(plan.adaptive ? "ADAPTIVE" : "FULL", 72, 112, INK, COLOR_BG, 1);
-	}
+	ST7735S_FillRect(5, 96, 118, 1, COLOR_FAINT);
+	UI_PrintString("1", 6, 101, COLOR_DIM, COLOR_BG, 1);
+	uint8_t x = UI_PrintString(step_labels[plan.step[choice]], 16, 101, INK, COLOR_BG, 1);
+	UI_PrintString("K", x, 101, INK, COLOR_BG, 1);
+	UI_PrintString("2", 61, 101, COLOR_DIM, COLOR_BG, 1);
+	UI_PrintString(plan.adaptive ? "ADAPTIVE" : "FULL", 72, 101, INK, COLOR_BG, 1);
+	UI_PrintString(problem ? problem : "4 PROFILES", 6, 113, problem ? COLOR_WARN : COLOR_DIM, COLOR_BG, 1);
+	if (!problem) UI_PrintString("EXIT GO", 78, 113, COLOR_DIM, COLOR_BG, 1);
 	redraw = false;
 }
 
 static void edit_draw(void)
 {
+	if (band_edit >= PROFILES_LIST) { profile_draw(); return; }
 	if (band_edit == PICKER) { picker_draw(); return; }
 	char b[16];
 	bool name = band_edit == RENAME;

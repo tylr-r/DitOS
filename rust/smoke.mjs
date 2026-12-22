@@ -5,7 +5,7 @@ import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { readBands, saveBands, encodeBands } from '../web/lib/bands.js';
+import { readBands, saveBands, encodeBands, readProfile, writeProfile } from '../web/lib/bands.js';
 import { LineLink } from '../web/lib/remote.js';
 import { readConf, readSection, readOptions, putSetting } from '../web/lib/settings.js';
 
@@ -275,7 +275,42 @@ try {
     saved = await readBands(link);
     assert.equal(saved.rows[7].name,'HILLA');
     await key('EXIT');
+    // A named copy survives an active-plan change. No writes outside that slot.
+    const beforeProfile = await externalFlash();
+    const copy = {name: 'VALLEY', plan: saved};
+    assert.equal(await readProfile(link, 6), null);
+    await assert.rejects(link.cmd('profile 7 -'), /invalid slot/);
+    await assert.rejects(link.cmd('profile 6 0123'), /invalid profile/);
+    await writeProfile(link, 6, copy);
+    assert.deepEqual(await readProfile(link, 6), copy);
+    const afterProfile = await externalFlash();
+    assert.ok(beforeProfile.subarray(0,0xab80).equals(afterProfile.subarray(0,0xab80)));
+    assert.ok(beforeProfile.subarray(0xabc0).equals(afterProfile.subarray(0xabc0)));
+    assert.ok(!afterProfile.equals(beforeProfile));
     await saveBands(link,plan);
+    await key('MENU'); await key('3'); await key('3'); await key('4');
+    assert.equal((await snapshot()).band.edit,5);
+    await assert.rejects(link.cmd('profile 6 -'), /return to Home/);
+    await key('MENU'); // empty slot 1, type A
+    assert.equal((await snapshot()).band.edit,6);
+    await key('2'); await key('MENU');
+    assert.deepEqual(await readProfile(link,1),{name:'A',plan});
+    await key('1'); await key('3'); await key('EXIT'); // cancel overwrite
+    assert.equal((await readProfile(link,1)).name,'A');
+    await key('0'); await key('EXIT'); // cancel delete
+    assert.equal((await readProfile(link,1)).name,'A');
+    await key('0'); await key('MENU');
+    assert.equal(await readProfile(link,1),null);
+    await key('UP'); await key('MENU'); // load 06 into draft
+    assert.equal((await snapshot()).band.edit,3);
+    assert.deepEqual(await readBands(link),plan);
+    await key('EXIT');
+    assert.deepEqual(await readBands(link), saved);
+    await key('EXIT'); await key('EXIT');
+    await saveBands(link,plan);
+    assert.deepEqual(await readProfile(link,6),copy);
+    await writeProfile(link,6,null);
+    console.log('Profile bounds, save, load, cancel, deletion and active-plan isolation passed.');
     await key('MENU');
     console.log('Custom bands, adaptive rotation, USB readback, keypad edits and persistence passed.');
     await key('4');

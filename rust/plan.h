@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-enum { PRESETS = 6, CUSTOM = 2, BANDS = PRESETS + CUSTOM, BAND_STEPS = 5 };
+enum { PROFILES = 6, PRESETS = 6, CUSTOM = 2, BANDS = PRESETS + CUSTOM, BAND_STEPS = 5 };
 typedef struct { uint32_t lo, hi; } Limits;
 typedef struct {
 	Limits custom[CUSTOM];
@@ -25,5 +25,10 @@ Limits plan_limits(const BandPlan *p, unsigned i);
 void plan_load(BandPlan *p);
 bool plan_save(const BandPlan *p);
 const char *plan_command(const char *args, char *reply);
+/* Slots are 1..PROFILES. Slot zero belongs to the rust09 active plan. */
+typedef struct { BandPlan plan; char name[9]; } Profile;
+bool profile_load(unsigned slot, Profile *profile);
+bool profile_save(unsigned slot, const Profile *profile); /* NULL clears a slot */
+const char *profile_command(const char *args, char *reply);
 bool plan_busy(void);
 #endif

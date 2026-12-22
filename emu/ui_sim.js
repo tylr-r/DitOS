@@ -146,6 +146,8 @@ function renderBand(visible) {
   const picker = b.edit === 3;
   $('#bandPlan').hidden = !b.plans || !!b.edit;
   $('#planEditor').hidden = !picker;
+  $('#planProfiles').hidden = !b.profiles;
+  $('#profileActions').hidden = b.edit !== 5;
   $('#startBands').textContent = b.mode ? 'Stop scan' : 'Scan bands';
   $('#bandControls .bounds').hidden = !!(b.plans && (b.mode || b.edit));
   $('#runBand').hidden = !!(b.plans && (b.mode || b.edit));
@@ -169,7 +171,8 @@ function renderBand(visible) {
   $('#runBand').disabled = !!b.edit;
   write($('#runBand'), b.mode ? 'Stop range scan' : b.edit ? 'Entering limits…' : 'Scan range');
   const title = b.multi ? [...bandNames, ...b.custom][b.index] : '';
-  write($('#bandStatus'), picker ? 'Choose bands' : b.edit === 4 ? 'Name the band' : b.edit ? 'Set limits' :
+  write($('#bandStatus'), b.edit >= 5 ? ['Profiles', 'Profile name', 'Confirm deletion'][b.edit-5] :
+    picker ? 'Choose bands' : b.edit === 4 ? 'Name the band' : b.edit ? 'Set limits' :
     b.mode ? [title, mhz(b.cursor)].filter(Boolean).join(' · ') : 'Manual view');
   write($('#bandMarks'), b.marks.length ? b.marks.map(mhz).join(' · ') : 'No signals yet');
 }
@@ -234,7 +237,9 @@ function hint() {
     radio.smart ? 'Busy channels get extra checks. Back cancels.' : 'Scanning frequencies. Back restores your starting frequency.';
   if (radio.screen === 3 && radio.quick === 3) {
     if (radio.band.edit === 3) return 'Up and Down choose a row. Toggle includes it. Step changes just that band. Adaptive rechecks recent signals. Full sweep checks each frequency once.';
-    if (radio.band.edit === 4) return 'Use the keypad letters. Star deletes, # switches to digits, and Confirm keeps the name.';
+    if (radio.band.edit === 5) return 'Up and Down choose a slot. Select loads a copy for review or names an empty slot. Save to slot copies the current bands.';
+    if (radio.band.edit === 7) return 'Confirm deletes the saved copy. Back cancels. Your active bands stay the same.';
+    if (radio.band.edit === 4 || radio.band.edit === 6) return 'Use the keypad letters. Star deletes, # switches to digits, and Confirm keeps the name.';
     if (radio.band.mode) return 'Gold marks show past signals. The cursor tracks progress through this band.';
     if (radio.band.edit) return 'Enter MHz with * for the decimal. Menu confirms each limit.';
     return 'Set a range to scan, or use Pan and Span to explore manually.';
@@ -317,7 +322,7 @@ function render(status) {
   const ab = keys.get('AB').b;
   ab.title = radio.browser ? 'Browse channels (A)' + (radio.details ? ' · Hold for details (Shift+A)' : '') : 'Switch sides (A)';
   ab.setAttribute('aria-label', ab.title);
-  write($('#menuLabel'), browsing ? 'Tune' : details ? 'Done' : band && radio.band.edit === 3 ? 'Toggle' : band && radio.band.edit ? 'Confirm' : band || graph ? (radio.frozen ? 'Resume' : 'Hold') :
+  write($('#menuLabel'), browsing ? 'Tune' : details ? 'Done' : band && radio.band.edit === 5 ? 'Select' : band && radio.band.edit === 3 ? 'Toggle' : band && radio.band.edit ? 'Confirm' : band || graph ? (radio.frozen ? 'Resume' : 'Hold') :
     scanning ? 'Keep' : radio.screen || radio.entry ? 'Select' : 'Menu');
   // In the picker the physical Exit key commits. The browser's Back button
   // should cancel, just like Discard edits.

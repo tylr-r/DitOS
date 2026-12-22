@@ -6,7 +6,7 @@ import { PIC_BYTES, pictureFrom, drawRgb565, BLANK_PICTURE } from './lib/radio.j
 import { packFont, parseFont, bpcOf } from './lib/fontpack.js';
 import { fontToGlyphs, drawPreview, drawMenuPreview, CELL_MIN, CELL_MAX, WIDTH_MIN, WIDTH_MAX, SHIFT_MAX,
          MENU_W_MIN, MENU_W_MAX, MENU_H_MIN, MENU_H_MAX } from './lib/fontconv.js';
-import { readBands, saveBands, steps, presets } from './lib/bands.js';
+import { readBands, saveBands, steps, presets, readProfile, writeProfile } from './lib/bands.js';
 import { updating, hasApp } from './apps.js';
 
 const $ = id => document.getElementById(id);
@@ -613,61 +613,82 @@ $('s-bands').onclick = async () => {
   try {
     const plan = await readBands(l);
     if (link !== l) return;
-    $('band-mode').value = plan.adaptive ? 'adaptive' : 'full';
-    $('band-msg').textContent = '';
-    $('band-rows').replaceChildren();
-    const controls = plan.rows.map((band, i) => {
-      const row = el('div', 'set band-row');
-      const check = el('input');
-      check.type = 'checkbox';
-      check.checked = band.enabled;
-      check.setAttribute('aria-label', 'Include ' + band.name);
-      row.append(check);
-      const fields = {};
-      if (i < presets.length) {
-        const label = el('label', '', band.name);
-        check.id = 'band-enable-' + i;
-        label.htmlFor = check.id;
-        row.append(label, el('span', 'small', band.lo + '–' + band.hi + ' MHz'));
-      } else {
-        for (const [key, title] of [['name','Name'], ['lo','From MHz'], ['hi','To MHz']]) {
-          const lab = el('label', 'small', title);
-          const input = fields[key] = el('input');
-          input.type = 'text';
-          input.required = true;
-          input.value = band[key];
-          if (key === 'name') input.maxLength = 8;
-          else { input.inputMode = 'decimal'; input.pattern = '[0-9]{1,4}([.][0-9]{1,5})?'; }
-          lab.append(input);
-          row.append(lab);
-        }
-      }
-      const step = el('select');
-      step.setAttribute('aria-label', band.name + ' step');
-      for (const k of [...steps].sort((a,b) => a-b)) step.add(new Option(k + ' kHz', k));
-      step.value = band.step;
-      row.append(step);
-      $('band-rows').append(row);
-      return () => ({...band, enabled: check.checked, step: +step.value, ...Object.fromEntries(
-        Object.entries(fields).map(([k,input]) => [k,input.value.trim()]))});
-    });
-    $('band-form').onsubmit = async e => {
-      e.preventDefault();
-      if (job || updating() || link !== l) return;
-      const rows = controls.map(read => read());
+    const slots = [];
+    const count = conf.profiles || 0;
+    for (let i = 1; i <= count; i++) {
+      slots.push(await readProfile(l, i));
+      if (link !== l) return;
+    }
+    let controls = showBandRows(plan);
+    const draft = () => ({adaptive: $('band-mode').value === 'adaptive', rows: controls.map(read => read())});
+    const slot = $('profile-slot');
+    const selected = () => slots[slot.selectedIndex];
+    const message = text => { $('band-msg').textContent = text; };
+    function selectSlot(resetName = true) {
+      const profile = selected();
+      if (resetName) $('profile-name').value = profile?.name || '';
+      $('profile-load').disabled = !profile;
+      $('profile-delete').disabled = !profile || !conf.save;
+      $('profile-save').disabled = !conf.save;
+      $('profile-save').textContent = profile ? 'Replace profile' : 'Save copy';
+    }
+    const title = i => String(i+1).padStart(2,'0') + '  ' + (slots[i]?.name || 'Empty');
+    $('profile-tools').hidden = !slots.length;
+    slot.replaceChildren(...slots.map((_,i) => new Option(title(i),i+1)));
+    if (slots.length) selectSlot();
+    slot.onchange = () => { selectSlot(); message(''); };
+    $('profile-load').onclick = () => {
+      if (!selected()) return;
+      controls = showBandRows(selected().plan);
+      message('Loaded ' + selected().name + ' for review. Save bands to activate.');
+    };
+    async function save(action) {
+      if (job || updating() || link !== l || !conf.save) return;
+      const active = action === 'activate', remove = action === 'delete';
+      const i = slot.selectedIndex;
+      const current = selected();
+      if (!active && current && !confirm((remove ? 'Delete ' : 'Replace ') + title(i) + ' on the radio?')) return;
+      if (!remove && !$('band-form').reportValidity()) return;
+      const plan = remove ? null : draft();
+      const name = $('profile-name').value;
       job = true;
-      const fields = [...$('band-form').querySelectorAll('select,input,button')];
+      const fields = [...$('band-form').querySelectorAll('select,input,button')].filter(f => !f.disabled);
       fields.forEach(f => f.disabled = true);
-      $('band-msg').textContent = 'Saving…';
+      message('Saving…');
       try {
-        await saveBands(l, {adaptive: $('band-mode').value === 'adaptive', rows});
-        if (link === l) $('band-msg').textContent = 'Saved and verified on the radio.';
+        if (active) {
+          await saveBands(l, plan);
+          if (link === l) message('Saved and verified on the radio.');
+          return;
+        }
+        const latest = await readProfile(l, i+1);
+        if (link !== l) return;
+        if (JSON.stringify(current) !== JSON.stringify(latest))
+          throw new Error('The profile changed on the radio. Reopen Scan bands to refresh.');
+        const saved = await writeProfile(l, i+1, remove ? null : {name, plan});
+        if (link !== l) return;
+        slots[i] = saved;
+        slot.options[i].text = title(i);
+        message(remove ? 'Profile deleted.' : 'Copy verified. Active bands unchanged.');
       } catch (err) {
-        if (link === l) $('band-msg').textContent = err.message;
+        if (link === l) message(err.message);
       } finally {
         job = false;
         fields.forEach(f => f.disabled = false);
+        if (link === l && conf && slots.length) selectSlot(remove && !selected());
       }
+    }
+    $('profile-delete').onclick = () => save('delete');
+    $('profile-save').onclick = () => save('copy');
+    $('profile-name').onkeydown = event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        save('copy');
+      }
+    };
+    $('band-form').onsubmit = event => {
+      event.preventDefault();
+      save('activate');
     };
     $('band-save').disabled = !conf.save;
     $('band-form').hidden = false;
@@ -676,3 +697,44 @@ $('s-bands').onclick = async () => {
     if (link === l) msg(e.message, 'bad');
   } finally { $('s-bands').disabled = false; }
 };
+
+function showBandRows(plan) {
+  $('band-mode').value = plan.adaptive ? 'adaptive' : 'full';
+  $('band-msg').textContent = '';
+  $('band-rows').replaceChildren();
+  return plan.rows.map((band, i) => {
+    const row = el('div', 'set band-row');
+    const check = el('input');
+    check.type = 'checkbox';
+    check.checked = band.enabled;
+    check.setAttribute('aria-label', 'Include ' + band.name);
+    row.append(check);
+    const fields = {};
+    if (i < presets.length) {
+      const label = el('label', '', band.name);
+      check.id = 'band-enable-' + i;
+      label.htmlFor = check.id;
+      row.append(label, el('span', 'small', band.lo + '–' + band.hi + ' MHz'));
+    } else {
+      for (const [key, title] of [['name','Name'], ['lo','From MHz'], ['hi','To MHz']]) {
+        const lab = el('label', 'small', title);
+        const input = fields[key] = el('input');
+        input.type = 'text';
+        input.required = true;
+        input.value = band[key];
+        if (key === 'name') input.maxLength = 8;
+        else { input.inputMode = 'decimal'; input.pattern = '[0-9]{1,4}([.][0-9]{1,5})?'; }
+        lab.append(input);
+        row.append(lab);
+      }
+    }
+    const step = el('select');
+    step.setAttribute('aria-label', band.name + ' step');
+    for (const k of [...steps].sort((a,b) => a-b)) step.add(new Option(k + ' kHz', k));
+    step.value = band.step;
+    row.append(step);
+    $('band-rows').append(row);
+    return () => ({...band, enabled: check.checked, step: +step.value, ...Object.fromEntries(
+      Object.entries(fields).map(([k,input]) => [k,input.value.trim()]))});
+  });
+}

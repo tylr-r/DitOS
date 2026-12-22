@@ -16,7 +16,7 @@ static Sweep sweep;
 static BandPlan plan;
 static uint8_t current_band;
 #include "ui/textentry.h"
-enum { FROM = 1, TO, PICKER, RENAME };
+enum { FROM = 1, TO, PICKER, RENAME, PROFILES_LIST, PROFILE_NAME, PROFILE_DELETE };
 
 static SweepStats stats;
 static uint32_t started_ms;
@@ -50,7 +50,7 @@ static void release_band(void)
 
 static void spectrum_leave(void)
 {
-	if (band_edit == RENAME) TEXT_End();
+	if (band_edit == RENAME || band_edit == PROFILE_NAME) TEXT_End();
 	release_band();
 	RADIO_ProbeEnd();
 }

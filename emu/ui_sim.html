@@ -63,11 +63,16 @@
           <button type="button" data-key="1" id="planStep">Step</button>
           <button type="button" data-key="2" id="planMode">Adaptive</button>
         </div>
+        <button type="button" data-key="4" id="planProfiles" hidden>Saved profiles</button>
         <button type="button" data-key="3" id="planCustom">Edit custom band</button>
         <div class="duo">
           <button type="button" class="primary" data-key="EXIT">Save and scan</button>
           <button type="button" data-key="*">Discard edits</button>
         </div>
+      </div>
+      <div class="duo" id="profileActions" hidden>
+        <button type="button" data-key="1">Save to slot</button>
+        <button type="button" data-key="0">Delete…</button>
       </div>
       <div class="bounds">
         <label>From · MHz<input inputmode="decimal" id="fromMHz" required></label>

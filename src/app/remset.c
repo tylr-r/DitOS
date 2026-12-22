@@ -106,7 +106,7 @@ const char *REMSET_Command(const char *s)
 		o = put_int(put(o, " boot="), HAVE_BOOT && SETTINGS_ENABLE_SAVE ? (int)BOOT_LEN : 0);
 		o = put_int(put(o, " font="), HAVE_FONT ? 2 : 0);   /* the fonts the link can write (ui/userfont.h) */
 #ifdef DITOS_BANDS
-		o = put(o, " bands=1");
+		o = put(o, " bands=1 profiles=6");
 #endif
 		MON_Line(b);
 		for (int sec = 0; sec < SETLIST_Sections(); sec++) {

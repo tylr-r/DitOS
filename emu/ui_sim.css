@@ -193,6 +193,6 @@ pre{white-space:pre-wrap;word-break:break-all;background:#1f2530;color:#e6e9ed;m
 #bandHistory{font-size:13px;margin-top:14px}
 #bandMarks{margin-top:6px;min-height:36px;font:13px/18px ui-monospace,monospace;color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:420px){#bandControls .bounds{gap:5px}.bounds input,.bounds select{font-size:12px;padding:6px 3px}}
-#bandPlan,#planEditor .duo,#planCustom{margin-top:12px}
-#planCustom{width:100%}
+#profileActions,#planProfiles,#bandPlan,#planEditor .duo,#planCustom{margin-top:12px}
+#planProfiles,#planCustom{width:100%}
 #bandControls [hidden]{display:none!important}

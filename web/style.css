@@ -601,6 +601,10 @@ dialog.working h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
 .pop-warn { margin: .75rem 0 0; font-weight: 600; }
 
 #band-form { max-width: 44rem; margin: 1rem 0 2rem; }
+#profile-tools { border-block:1px solid var(--rule); margin:1rem 0; padding:.3rem 0; }
+#profile-tools .actions { margin:.45rem 0; align-items:center; flex-wrap:wrap; }
+#profile-name { width:10rem; text-transform:uppercase; }
+#profile-tools select, #profile-name { font:inherit; color:inherit; background:var(--paper); padding:.4rem; border:1px solid var(--rule); border-radius:3px; }
 #band-form .band-row { grid-template-columns: auto 1fr 1fr 1fr 7rem; }
 #band-form span.small { grid-column: 3 / 5; font-variant-numeric: tabular-nums; }
 .band-row input[type="text"], .band-row select {

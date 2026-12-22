@@ -376,6 +376,18 @@
       <form id="band-form" hidden>
         <h3 class="sub-h">Spectrum Scan</h3>
         <p class="small">Select the bands to sweep. Each frequency is checked once per pass. Adaptive also revisits recent signals. Stop scanning and return to Home before saving.</p>
+        <div id="profile-tools" hidden>
+          <div class="actions">
+            <label>Profile <select id="profile-slot"></select></label>
+            <button type="button" id="profile-load">Load</button>
+            <button type="button" id="profile-delete">Delete</button>
+          </div>
+          <div class="actions">
+            <input id="profile-name" maxlength="8" aria-label="Profile name" placeholder="Name" autocomplete="off">
+            <button type="button" id="profile-save">Save copy</button>
+          </div>
+          <p class="small">Load previews a copy below. Save bands makes it active on the radio.</p>
+        </div>
         <label class="set-ctl">Mode <select id="band-mode"><option value="adaptive">Adaptive</option><option value="full">Full sweep</option></select></label>
         <div id="band-rows"></div>
         <div class="actions"><button id="band-save" type="submit">Save bands</button>

@@ -33,7 +33,11 @@ export function encodeBands({adaptive, rows}) {
 export async function readBands(link) {
   const [line] = await link.cmd('bands');
   if (!/^bands [0-9A-F]{88}$/.test(line)) throw new Error('Unexpected band data.');
-  const bytes = Uint8Array.from(line.slice(6).match(/../g), h => parseInt(h, 16));
+  return decodeBands(line.slice(6));
+}
+
+function decodeBands(hex) {
+  const bytes = Uint8Array.from(hex.match(/../g), h => parseInt(h, 16));
   const view = new DataView(bytes.buffer);
   const rows = Array.from({length: 8}, (_, i) => {
     const n = i - presets.length;
@@ -44,7 +48,7 @@ export async function readBands(link) {
     return {name, lo, hi, enabled: !!(bytes[42] & (1 << i)), step: steps[bytes[34+i]]};
   });
   const plan = {adaptive: !!bytes[43], rows};
-  if (encodeBands(plan) !== line.slice(6)) throw new Error('Invalid band data.');
+  if (encodeBands(plan) !== hex) throw new Error('Invalid band data.');
   return plan;
 }
 
@@ -52,4 +56,39 @@ export async function saveBands(link, plan) {
   const expected = encodeBands(plan);
   await link.cmd('bands ' + expected, 6000);
   if (encodeBands(await readBands(link)) !== expected) throw new Error('Band settings did not match after saving.');
+}
+
+function profileData(profile) {
+  if (profile === null) return '-';
+  const name = profile.name.trim().toUpperCase();
+  if (!/^[A-Z0-9 .+/#*()\-]{1,8}$/.test(name))
+    throw new Error('Enter a profile name of up to eight keypad characters.');
+  const label = Array.from(name, c => c.charCodeAt(0).toString(16)).join('').toUpperCase();
+  return label.padEnd(16, '0') + encodeBands(profile.plan);
+}
+
+function profileCommand(slot) {
+  if (!Number.isInteger(slot) || slot < 1 || slot > 6) throw new Error('Invalid profile slot.');
+  return 'profile ' + slot;
+}
+
+export async function readProfile(link, slot) {
+  const cmd = profileCommand(slot);
+  const [line] = await link.cmd(cmd);
+  if (line === cmd + ' -') return null;
+  if (!line?.startsWith(cmd + ' ')) throw new Error('Wrong profile slot in reply.');
+  const data = line.slice(cmd.length + 1);
+  if (!/^[0-9A-F]{104}$/.test(data)) throw new Error('Unexpected profile data.');
+  const name = data.slice(0,16).match(/../g).map(h => String.fromCharCode(parseInt(h,16))).join('').split('\0')[0];
+  const profile = {name, plan:decodeBands(data.slice(16))};
+  if (profileData(profile) !== data) throw new Error('Invalid profile data.');
+  return profile;
+}
+
+export async function writeProfile(link, slot, profile) {
+  const data = profileData(profile);
+  await link.cmd(profileCommand(slot) + ' ' + data, 6000);
+  const verified = await readProfile(link, slot);
+  if (profileData(verified) !== data) throw new Error('Profile did not match after saving.');
+  return verified;
 }

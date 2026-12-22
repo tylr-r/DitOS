@@ -290,7 +290,7 @@ def main():
                         index=number('current_band'))
             if band['plans']:
                 data = bus.read(sysm['plan'], 44)
-                band.update(mask=data[42], adaptive=bool(data[43]), steps=list(data[34:42]),
+                band.update(profiles='profile_load' in sysm, mask=data[42], adaptive=bool(data[43]), steps=list(data[34:42]),
                             custom=[data[i:i+8].split(b'\0')[0].decode('ascii', 'replace') for i in (16, 25)])
             if 's_tracks' in sysm and (sweeping or (number('s_scan_active') and number('s_smart_scan'))):
                 now = number('gAppsUptimeMs', 4)
