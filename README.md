@@ -17,8 +17,8 @@ This experimental fork of [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Ope
 On an Apple Silicon Mac, install the Xcode Command Line Tools, Python 3.10 or newer, and Node.js. The setup script downloads the compiler, emulator and SDK libraries into `build/`.
 
 ```sh
-git clone --branch rust-ui https://github.com/tylr-r/Open-UV5R-Mini.git
-cd Open-UV5R-Mini
+git clone --branch rust-ui https://github.com/tylr-r/DitOS.git
+cd DitOS
 sh rust/setup-mac.sh
 make -f rust/Makefile demo
 ```
@@ -51,7 +51,7 @@ You can also change buttons, display settings and the startup picture over the p
 
 ## Hardware and testing
 
-The [ditos-rust07 checkpoint](https://github.com/tylr-r/Open-UV5R-Mini/tree/ditos-rust07) booted on one **5RMINI NRFB** with hardware **V1.7** and original firmware **V0.05**. The upstream web flasher builds the original firmware. This NRFB needs the V0.05 loader. Do not use NRF or NRFB V0.04 images on it.
+The [ditos-rust07 checkpoint](https://github.com/tylr-r/DitOS/tree/ditos-rust07) booted on one **5RMINI NRFB** with hardware **V1.7** and original firmware **V0.05**. The upstream web flasher builds the original firmware. This NRFB needs the V0.05 loader. Do not use NRF or NRFB V0.04 images on it.
 
 Read the [DitOS build notes](rust/README.md#checks), [backup options](docs/DUMP.md) and [recovery guide](docs/TESTING.md) before testing hardware. A CHIRP backup covers channels and settings only.
 
