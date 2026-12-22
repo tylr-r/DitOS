@@ -19,6 +19,10 @@ The side button is set to Smart Scan on tap, Spectrum Scan on double-tap and Mon
 
 [Spectrum Scan](../rust/README.md#spectrum-scan) now cycles through selected bands. It remembers two custom ranges, each band's step and the scan mode. Adaptive revisits recent signals by default. Full makes one pass at a time without extra checks. The keypad and USB settings page edit the same selection.
 
+## In the rust10 simulator
+
+Six [named scan profiles](../rust/README.md#saved-profiles) can be saved from the keypad or over USB. Spectrum draws whole pixel rows. The [sweep timing tool](../rust/README.md#sweep-timing) reads the last scan over the cable. The [emulator comparison](RE-NOTES.md#ditos-rust10-spectrum-scan) measures CPU work. Sweep speed and sensitivity still need a hardware comparison.
+
 Run the [simulator and checks](../rust/README.md#checks) before testing a build. The noise test uses simulated audio levels. It cannot establish how well the radio distinguishes weak speech from interference.
 
 ## Before a stable release

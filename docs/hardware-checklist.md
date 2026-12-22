@@ -9,6 +9,12 @@ Record the build and radio revision with each result. Read the [testing guide](T
 - [x] Cable taps started both scans. Twelve samples showed twelve different memory positions in Smart Scan and twelve distinct frames in Spectrum Scan. Exit restored the original tuning in both. Spectrum missed one 80 ms cable Exit and accepted a 440 ms retry.
 - [x] rust08 booted on the same NRFB. Cable tests opened Channels and Details.
 
+## Pending on rust10
+
+- [ ] Save from the keypad, read over USB and restart. Load a second profile and verify its mask, mode, both custom ranges and step sizes. Confirm cancel, replace and delete leave the active settings intact.
+- [ ] Compare rust09 and rust10 on one NRFB with identical quiet ranges, signal source, step size, squelch and display settings. Use an external timer for both builds and check the rust10 result against the cable counters. Record repeated pass times and candidate counts.
+- [ ] At the same test frequencies and calibrated input levels, compare weak-signal detection over repeated passes. Check sensitivity near the noise floor and short transmissions separately. Record the detection fraction and any missed calls.
+
 ## Pending on rust09
 
 - [ ] Select two short ranges with different steps. Verify the last step and wrap at each band boundary, the change of title and the reset of the waterfall.

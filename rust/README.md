@@ -1,4 +1,4 @@
-# DitOS rust09 for the UV-5R Mini
+# DitOS rust10 for the UV-5R Mini
 
 After [setup](#fresh-apple-silicon-checkout), double-click **tools/Open Simulator.command** in the project folder. It opens the local demo in your browser. If it starts a server, keep that Terminal window open. Press Ctrl+C in that window to stop it.
 
@@ -57,6 +57,18 @@ Use **Up/Down** to highlight a band and **Menu** to include or exclude it. **1**
 **Custom bands** let you keep two named ranges. Highlight a custom row and press **3**. Enter each limit in MHz using **\*** for the decimal point, or adjust it with the rocker. Keep both limits within 18 to 660 or 840 to 1300 MHz. Press **Menu** after each limit. Type up to eight characters using the keypad, **\*** to delete and **#** to switch between letters and digits. **Menu** confirms the name and selects the band. Press **Exit** in the list to save.
 
 **Over USB**, stop scanning and return to Home. Open DitOS Settings, connect the cable and choose **Scan bands**. Edit the names, limits, steps, mode and selection. **Save bands** reads the plan back to verify it. The button appears on firmware that supports saved bands. Restarting the browser simulator restores its original demo data.
+
+### Saved profiles
+
+Open **Spectrum → Choose bands → Saved profiles** in the simulator. On the radio, press **3** in Spectrum, then **4**. Each of the six numbered slots holds a name of up to eight characters and an independent copy of the band selection, step sizes, custom ranges and mode.
+
+- **Save a copy.** Set up the bands first. Highlight an empty slot and press **Menu**. Type the name and press **Menu** again.
+- **Load.** Highlight a filled slot and press **Menu**. Review the bands, then press **Exit** to save the active plan and start scanning. Press **\*** instead to discard the draft and scan the previous plan.
+- **Replace or delete.** On a filled slot, **1** opens the name editor to replace it with the current draft. **0** opens the delete prompt. **Menu** confirms either action and **Exit** cancels.
+
+Slot changes take effect when confirmed. The active plan stays separate. Double-tapping the side button runs the active plan even if you later delete the saved copy.
+
+For USB editing, return to idle Home, open **DitOS Settings → Scan bands** and choose a slot. **Save copy** writes your current edits to an empty slot. **Load** previews a saved copy. **Save bands** activates the displayed settings. The page checks each write by reading it back. Older firmware still uses its original band controls.
 
 ### During a sweep
 
@@ -119,6 +131,16 @@ python3 tools/radiomon.py cpu --port /dev/cu.usbserial-20130
 
 The monitor requests `!state` once a second. Press Ctrl+C to stop or add `--count 30` for 30 samples. The `cpu` field gives the percentage of the last completed measurement window spent inside `APP_Tick`, including hardware waits. The `tick` field gives the last loop interval in milliseconds. Allow a second for the first reading. For a baseline, stay on quiet Home with Task Manager closed.
 
+## Sweep timing
+
+Start Spectrum Scan on rust10, let it run, then stop with **2**. The last session remains readable until the next sweep or restart. With the cable connected, run the following from the project folder, using your own port.
+
+```sh
+python3 tools/radiomon.py sweep --port /dev/cu.usbserial-20130
+```
+
+The rate counts ordinary frequency checks per second. The elapsed time includes rechecks, listening and manual pauses. Candidate peaks include signals that fail the muted check. For a quiet comparison, use the same profile, step sizes and display settings, avoid holds and look for zero candidate peaks. Reading after stopping keeps cable traffic out of the timed sweep. Add `--count 10` for ten live samples a second apart.
+
 ## Battery log
 
 On rust08 or newer, use the same cable with the radio running normally. Choose your port and close other programs using it.
@@ -157,14 +179,15 @@ Each region has its own limit. The two 4 KiB buffers for programming and channel
 | Command | Result |
 | --- | --- |
 | `make -f rust/Makefile preview` | Runs the Rust tests, Smart Scan rotation tests and C screen and keypad checks. Writes `build/rust-ui/home.png`, the other home screen examples and `build/rust-ui/activity.png`. |
+| `make -f rust/Makefile sweep-check` | Counts emulated instructions over 256 probes and checks the 3.2 ms receiver wait, frequency order and display strips. |
 | `make -f rust/Makefile scan-check` | Simulates a 30-second variable signal, reply priority, sustained static and manual restore in Carrier mode. |
 | `make -f rust/Makefile smoke` | Checks channel browsing, details, battery telemetry, name and frequency on the NRF emulator, switches channels and watch modes, opens the Quick Menu and both plots, checks the scan shortcuts, then tests the HEARD controls on a blank boot. |
 | `make -f rust/Makefile -j6 sizes` | Links the NRF and NRFB images in `build/rust-fw/` and reports sizes. |
 | `make -f rust/Makefile -j6 ENABLE_DEBUGGING=1 sizes` | Repeats both builds in `build/rust-fw-debug/`. |
 
-On upstream `cd03b36` with the JieLi libraries, the Activity module uses 1,304 of the HEARD slot's 2,048 bytes. The original uses 876. Both reserve 4 bytes of static RAM. The difference includes the layout and formatting changes. Stack use and rust09 hardware behavior remain unmeasured.
+On upstream `cd03b36` with the JieLi libraries, the Activity module uses 1,304 of the HEARD slot's 2,048 bytes. The original uses 876. Both reserve 4 bytes of static RAM. The difference includes the layout and formatting changes. Stack use and rust10 hardware behavior remain unmeasured.
 
-The experimental build displays `rust09`. Quiet single-channel Home reuses its display for up to 250 ms. Keys and receive or transmit transitions update immediately. During reception the meter refreshes at up to 20 Hz. The receiver tick remains 10 ms and the backlight fade remains 750 ms. Routine settings saves are silent. Saving a channel or a name still shows a confirmation, and save failures still trigger an alert. Activity uses HEARD slot 2 with module version 1.1. The original C module remains at 1.0.
+The experimental build displays `rust10`. Quiet single-channel Home reuses its display for up to 250 ms. Keys and receive or transmit transitions update immediately. During reception the meter refreshes at up to 20 Hz. The receiver tick remains 10 ms and the backlight fade remains 750 ms. Routine settings saves are silent. Saving a channel or a name still shows a confirmation, and save failures still trigger an alert. Activity uses HEARD slot 2 with module version 1.1. The original C module remains at 1.0.
 
 For an NRFB that shipped with V0.05, use the `ufw-nrfb05` build target with the matching V0.05 stock file and loader patch. The V0.04 loader is incompatible. A CHIRP backup covers channels and settings only. If the radio fails before it can enter update mode, the programming cable cannot restore it. Review [backup options](../docs/DUMP.md) and [hardware recovery](../docs/TESTING.md) before testing.
 

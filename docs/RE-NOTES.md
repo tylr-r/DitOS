@@ -1,5 +1,13 @@
 # Reverse-engineering notes (stock v0.27, `app.bin` at 0x01E00100)
 
+## DitOS rust10 Spectrum Scan
+
+The NRFB demo ran the same 256 quiet probes in `rust/sweep_emu.py` with the same receiver waits, two probes per tick and the same display schedule. The rust09 build at `d2b794c` used 5,079,389 emulated instructions. The rust10 development build used 2,149,214, about 58% fewer. It computes the bar height once per bin per row, reuses repeated waterfall rows and copies complete RGB565 rows into the existing LCD DMA buffers. The test counts instructions between probe entries 3 and 259, excluding the initial frame setup.
+
+The emulator skips physical device latency and advances its test clock by the requested settle time. The default 3,683 frequencies still require at least 11.79 seconds in receiver waits alone on a quiet pass without skips. The software comparison cannot establish elapsed time or sensitivity on hardware. The read-only `!sweep` reply reports milliseconds, probe count, rechecks and candidate peaks for the current or last session.
+
+The rust09 active record stays at 0xAA00. Six independent 64-byte records from 0xAA40 through 0xABBF hold profiles. Each has a checksum that covers its slot, plan and name. The settings header advertises `profiles=6`. Read with `!profile N` (1 through 6). For writes append a space and 104 uppercase hex digits (eight zero-padded name bytes followed by the 44-byte plan), or a space and `-` to delete. Writes require idle Home. An empty or invalid record reads as `-`.
+
 ## DitOS rust09 Spectrum Scan
 
 The scan plan occupies two 32-byte records at 0xAA00 through 0xAA3F in the user settings sector. The 44-byte plan contains two pairs of 10 Hz limits, two nine-byte name fields, eight step indices, a selection mask and the Adaptive flag. A four-byte checksum covers the plan. Missing or invalid records load the defaults. The eight recent detections live in RAM.
