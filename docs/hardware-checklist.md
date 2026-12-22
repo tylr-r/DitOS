@@ -6,7 +6,7 @@ Record the build and radio revision with each result. Read the [testing guide](T
 
 - [x] rust07 booted. Ten quiet Home samples per build averaged 79.3% in rust06 and 26.0% in rust07, including waits.
 - [x] Read back Smart Scan on tap, Spectrum Scan on double-tap and Monitor on hold. Other button assignments were unchanged.
-- [x] Cable taps started both scans. Twelve samples showed twelve different memory positions in Smart Scan and twelve distinct frames in Spectrum Scan. Exit restored the original tuning in both. Spectrum missed one 70 ms cable Exit and accepted a 440 ms retry.
+- [x] Cable taps started both scans. Twelve samples showed twelve different memory positions in Smart Scan and twelve distinct frames in Spectrum Scan. Exit restored the original tuning in both. Spectrum missed one 80 ms cable Exit and accepted a 440 ms retry.
 
 ## Pending on rust08
 

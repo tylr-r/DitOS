@@ -2,7 +2,7 @@
 
 ## DitOS scan input on NRFB V0.05
 
-On rust07, a 70 ms cable Exit failed to close Spectrum Scan. The monitor
+On rust07, an 80 ms cable Exit failed to close Spectrum Scan. The monitor
 reported a 144 ms tick. A 440 ms Exit restored the original tuning. This
 test used virtual key events and tells us nothing about physical debounce.
 The virtual key queue could spend the entire press on the tick preceding
