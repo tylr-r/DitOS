@@ -31,7 +31,7 @@ const HELP = {
   'SHOW A AS': 'How side A shows a channel.', 'SHOW B AS': 'How side B shows a channel.',
   'BAT SAVE': 'The receiver sleeps part of the time when nothing happens.', 'SLEEP': 'Screen off after this long.', 'CHG SLEEP': 'Off: the radio stays awake while it charges, and sleeps again after you unplug it. It has to see the charger being plugged in.',
   'LOCK PTT': 'The key lock also locks PTT.', 'MENU EXIT': 'The menu closes by itself after this long.',
-  '= PRESS': 'What the = key does on the main screen.', '= DOUBLE': 'Two quick presses of =.', '= HOLD': 'Holding =.',
+  '= PRESS': 'Side button tap. SCAN toggles regular scanning.', '= DOUBLE': 'Double tap the side button. HEARD opens Activity in DitOS.', '= HOLD': 'Hold the side button for half a second.',
   'LAMP PRESS': 'The flashlight key on the main screen. Everywhere else it is still the flashlight.',
   'A/B HOLD': 'Holding A/B on the main screen.', 'V/M HOLD': 'Holding V/M on the main screen.', 'MENU HOLD': 'Holding MENU on the main screen.',
   'APRS LATITUDE': 'Degrees. South is negative.', 'APRS LONGITUDE': 'Degrees. West is negative.',
@@ -80,6 +80,27 @@ function rowEl(sec, r) {
   return d;
 }
 
+function filterSettings() {
+  const query = $('s-filter').value.trim().toLowerCase();
+  let found = false;
+  for (const group of $('s-rows').children) {
+    const title = group.querySelector('h3').textContent.toLowerCase();
+    let any = false;
+    for (const row of group.querySelectorAll('.set')) {
+      const label = row.querySelector('label').textContent.toLowerCase();
+      row.hidden = !title.includes(query) && !label.includes(query);
+      if (!row.hidden) any = found = true;
+    }
+    group.hidden = !any;
+  }
+  $('s-empty').hidden = found;
+}
+$('s-filter').addEventListener('input', filterSettings);
+$('s-keys').onclick = () => { $('s-filter').value = 'button map'; filterSettings(); };
+$('s-all').onclick = () => { $('s-filter').value = ''; filterSettings(); };
+$('s-picture').onclick = () => $('boot').scrollIntoView({ block: 'center' });
+$('s-fonts').onclick = () => $('fonts').scrollIntoView({ block: 'start' });
+
 function renderSection(sec) {
   let g = $('sec-' + sec.id);
   if (!g) { g = el('section', 'set-group'); g.id = 'sec-' + sec.id; $('s-rows').append(g); }
@@ -87,7 +108,7 @@ function renderSection(sec) {
   g.textContent = '';
   g.append(el('h3', 'sub-h', sec.name === 'APPS' ? 'Apps' : pretty(sec.name)));
   for (const r of sec.rows) g.append(rowEl(sec, r));
-  g.hidden = !sec.rows.length;
+  filterSettings();
   if (focus?.startsWith('set-')) $(focus)?.focus({ preventScroll: true });
 }
 
@@ -124,6 +145,10 @@ async function load() {
     conf = c;
     $('s-rows').textContent = '';
     for (const s of c.sections) renderSection(s);
+    $('s-find').hidden = false;
+    $('s-keys').hidden = !c.sections.some(s => s.name === 'BUTTON MAP');
+    $('s-picture').hidden = !c.boot;
+    $('s-fonts').hidden = !c.font;
     $('s-nosave').hidden = c.save;
     $('boot').hidden = !c.boot;
     $('fonts').hidden = !(c.font > 0);
@@ -175,6 +200,7 @@ async function put(sec, r, value) {
 // --- the power-on picture
 function buttons() {
   const ok = !!link && !!conf?.boot && !job;
+  $('bt-ditos').disabled = $('bt-file').disabled = $('bt-fit').disabled = job;
   $('bt-up').disabled = !ok || !pic;
   $('bt-read').disabled = $('bt-off').disabled = !ok;
   $('bt-dl').disabled = !pic;
@@ -183,6 +209,20 @@ function buttons() {
   $('ft-builtin').disabled = $('ft-clear').disabled = $('ft-pull').disabled = !f;
   $('ft-dl').disabled = !ftFont;
 }
+$('bt-ditos').addEventListener('click', async () => {
+  if (job) return;
+  job = true;
+  buttons();
+  try {
+    const res = await fetch('img/ditos.png');
+    if (!res.ok) throw new Error('DitOS picture unavailable.');
+    pic = await pictureFrom(await res.blob());
+    $('bt-file').value = '';
+    drawRgb565($('bt-pic'), pic);
+    pmsg('DitOS preview. Choose Upload to save it.');
+  } catch (e) { pmsg(e.message, 'bad'); }
+  finally { job = false; buttons(); }
+});
 async function choose() {
   const f = $('bt-file').files[0];
   if (!f) return;
@@ -535,6 +575,8 @@ export function connected(l) { link = l; conf = null; load(); }
 export function disconnected() {
   link = conf = null;
   opts.clear();
+  $('s-find').hidden = true;
+  $('s-filter').value = '';
   $('s-rows').textContent = '';
   $('boot').hidden = $('fonts').hidden = $('fh').hidden = $('s-old').hidden = $('s-nosave').hidden = true;
   ftData = ftFont = null;

@@ -173,13 +173,15 @@ function build() {
   for (const p of PANES) {
     $('ct-' + p).addEventListener('click', () => showPane(p));
   }
-  showPane('channels');
+  showPane(new URLSearchParams(location.search).get('pane'));
   render();
 }
 
 function showPane(name) {
   if (!PANES.includes(name)) name = 'channels';
   state.pane = name;
+  // The Radio pane uses live settings. Read and Write belong to the channel editor.
+  $('cps-read').closest('.cps-bar').hidden = name === 'radio';
   for (const p of PANES) {
     const on = p === name;
     $('cps-' + p).hidden = !on;

@@ -353,7 +353,7 @@
     <div id="cps-vfo" class="cps-pane" role="tabpanel" aria-labelledby="ct-vfo" hidden></div>
     <div id="cps-file" class="cps-pane" role="tabpanel" aria-labelledby="ct-file" hidden></div>
     <div id="cps-radio" class="cps-pane" role="tabpanel" aria-labelledby="ct-radio" hidden>
-      <p id="s-off">The radio's own settings, its power-on picture and the Find Hub key. Connect a radio first.</p>
+      <p id="s-off">Power on normally and choose Use cable. Select the USB serial adapter to edit buttons, display settings and the startup picture.</p>
       <p id="s-old" class="note" hidden>This radio's firmware is too old to list its settings. Update the system on the
         <a href="#apps">Apps</a> tab. The power-on picture can be changed by cable on the
         <a href="flash.html">flash page</a>.</p>
@@ -361,6 +361,17 @@
         off.</p>
       <div class="set-top"><p id="smsg" class="msg" aria-live="polite"></p>
         <button id="s-again" type="button" disabled>Read again</button></div>
+      <div id="s-find" hidden>
+        <p class="small">Changes to settings apply immediately. Pictures and fonts have separate upload buttons.</p>
+        <div class="actions">
+          <input id="s-filter" type="search" aria-label="Find a radio setting" placeholder="Find a setting">
+          <button type="button" id="s-keys">Buttons</button>
+          <button type="button" id="s-all">All settings</button>
+          <button type="button" id="s-picture">Startup picture</button>
+          <button type="button" id="s-fonts">Fonts</button>
+        </div>
+        <p id="s-empty" class="small" hidden>No matching settings.</p>
+      </div>
       <div id="s-rows"></div>
       <div id="boot" hidden>
         <h3 class="sub-h">Power-on picture</h3>
@@ -375,6 +386,7 @@
             </div>
             <label class="ack"><input type="checkbox" id="bt-fit" autocomplete="off"> Fit the whole picture (black bars)</label>
             <div class="actions">
+              <button id="bt-ditos" type="button">Preview DitOS</button>
               <button id="bt-up" type="button" class="primary" disabled>Upload</button>
               <button id="bt-read" type="button" disabled>Read</button>
               <button id="bt-off" type="button" disabled>Clear</button>
