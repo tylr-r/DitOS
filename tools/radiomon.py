@@ -189,7 +189,31 @@ def battery_sample(port):
     raise RuntimeError('No complete !battery reply from the radio.')
 
 
-def watch_port(name, count, interval, battery=False):
+def sweep_sample(port):
+    """Read the current or last session. No key events or writes to settings."""
+    port.write(b'!sweep\r\n')
+    end = time.monotonic() + 3
+    sample = None
+    while time.monotonic() < end:
+        line = port.readline().decode('ascii', 'replace').strip()
+        if line.startswith('@err'):
+            raise RuntimeError('Sweep timing requires DitOS rust10 or newer.')
+        match = re.fullmatch(r'@sweep ms (\d+) probes (\d+) rechecks (\d+) candidates (\d+)', line)
+        if match:
+            sample = tuple(map(int, match.groups()))
+        if line == '@ok' and sample is not None:
+            ms, probes, rechecks, candidates = sample
+            if max(rechecks, candidates) > probes:
+                raise RuntimeError('Invalid sweep counters.')
+            if not ms or not probes:
+                return 'Waiting for a Spectrum sweep'
+            rate = (probes - rechecks) * 1000 / ms
+            return (f'{rate:.1f} regular probes/s   {ms/1000:.2f} s   {probes} total   '
+                    f'{rechecks} rechecks   {candidates} candidate peaks')
+    raise RuntimeError('No complete !sweep reply from the radio.')
+
+
+def watch_port(name, count, interval, mode):
     import serial
     with serial.Serial(baudrate=115200, timeout=0.3, write_timeout=2) as port:
         port.dtr = port.rts = False
@@ -198,14 +222,14 @@ def watch_port(name, count, interval, battery=False):
         port.reset_input_buffer()
         i = 0
         started = time.monotonic()
-        if battery:
+        if mode == 'battery':
             print('elapsed_s,millivolts,estimated_percent,charging', flush=True)
         while True:
             start = time.monotonic()
-            if battery:
+            if mode == 'battery':
                 print(round(start - started, 1), *battery_sample(port), sep=',', flush=True)
             else:
-                print(stamp(), cpu_sample(port), flush=True)
+                print(stamp(), sweep_sample(port) if mode == 'sweep' else cpu_sample(port), flush=True)
             i += 1
             if i == count:
                 return
@@ -218,6 +242,9 @@ def main():
     cpu = sub.add_parser('cpu', help='watch CPU load directly over the programming cable')
     cpu.add_argument('--port', required=True)
     cpu.add_argument('--count', type=int, help='stop after this many samples (default: until Ctrl+C)')
+    sweep = sub.add_parser('sweep', help='read current or last Spectrum Scan speed (DitOS rust10+)')
+    sweep.add_argument('--port', required=True)
+    sweep.add_argument('--count', type=int, default=1, help='samples at one-second intervals')
     battery = sub.add_parser('battery', help='log battery readings to CSV (DitOS rust08+)')
     battery.add_argument('--port', required=True)
     battery.add_argument('--interval', type=int, default=60, help='seconds between samples')
@@ -231,13 +258,13 @@ def main():
     lg = sub.add_parser('log')
     lg.add_argument('-n', type=int, default=40)
     a = ap.parse_args()
-    if a.what in ('cpu', 'battery'):
+    if a.what in ('cpu', 'battery', 'sweep'):
         if a.what == 'battery' and a.interval < 1:
             ap.error('--interval must be positive')
         if a.count is not None and a.count < 1:
             ap.error('--count must be positive')
         try:
-            watch_port(a.port, a.count, getattr(a, 'interval', 1), a.what == 'battery')
+            watch_port(a.port, a.count, getattr(a, 'interval', 1), a.what)
         except KeyboardInterrupt:
             pass
         except (OSError, RuntimeError, ImportError) as e:

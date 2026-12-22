@@ -8,10 +8,22 @@ from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from radiomon import battery_sample
+from radiomon import battery_sample, sweep_sample
 
 
 class RemoteTests(unittest.TestCase):
+    def test_sweep(self):
+        port = Mock()
+        port.readline.side_effect = [b'#event', b'@sweep ms 2000 probes 340 rechecks 20 candidates 1', b'@ok']
+        self.assertTrue(sweep_sample(port).startswith('160.0 regular probes/s'))
+        port.write.assert_called_once_with(b'!sweep\r\n')
+        port.readline.side_effect = [b'@sweep ms 0 probes 0 rechecks 0 candidates 0', b'@ok']
+        self.assertIn('Waiting', sweep_sample(port))
+        for reply in (b'@err', b'@sweep ms 100 probes 1 rechecks 2 candidates 0'):
+            port.readline.side_effect = [reply, b'@ok']
+            with self.assertRaises(RuntimeError):
+                sweep_sample(port)
+
     def test_battery(self):
         port = Mock()
         port.readline.side_effect = [b'#event\n', b'@battery 1CE3 55 0\n', b'@ok\n']
