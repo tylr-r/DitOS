@@ -56,6 +56,7 @@ void         RADIO_Init(void);
 void         RADIO_Apply(void);            /* after any change to gVfo */
 void         RADIO_Tick(void);             /* every 10 ms: squelch */
 bool         RADIO_ToneHeard(void);        /* the receive tone is heard (true with no receive tone) */
+bool         RADIO_Quiet(void);            /* settled receive, no current or recent squelch activity */
 bool         RADIO_Carrier(void);          /* a signal is there (squelch or RSSI), whether or not its tone matches */
 char         RADIO_DtmfPoll(void);         /* a DTMF character heard, or 0 */
 bool         RADIO_CwKey(bool tone, uint16_t level, uint16_t *raw);   /* CW keyed on receive (radio/morse.h) */
@@ -111,6 +112,9 @@ bool         RADIO_ProbeWatch(void);     /* probing, every 10 ms: the receiver s
 bool         RADIO_ProbeWatchBusy(void); /* a signal is being looked at: not the time to go to the other side */
 bool         RADIO_ProbeHit(void);       /* probing: a signal on gVfo.freq, near the squelch's level and over the noise */
 bool         RADIO_Probing(void);
+bool         RADIO_ProbeCandidate(uint32_t freq, uint16_t raw); /* arm squelch on the last probe without opening audio */
+bool         RADIO_ProbeAm(uint32_t freq);
+void         RADIO_ProbeUnmute(uint32_t freq); /* already tuned and confirmed by hardware squelch */
 bool         RADIO_ProbeListening(void);    /* an app's station is playing (RADIO_ProbeListen) */
 /* Spectrum listening: the receiver parked on f with the audio on (wide, no sub-audio, squelch open), gVfo left
  * alone; 0 mutes it again. RADIO_ProbeLevel reads the RSSI there (raw, as RADIO_Rssi). */

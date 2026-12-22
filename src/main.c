@@ -23,7 +23,15 @@ int main(void)
 			busy = 0;
 		}
 		/* An APP_RF real-time session keeps the 2 ms loop, whatever the sleep state says. */
-		SYSTEM_WaitUntil(last + (RF_SessionActive() || !gSystemRest ? APP_TICK_MIN_MS : SYSTEM_REST_MS));
+		uint32_t interval = APP_TICK_MIN_MS;
+#ifdef DITOS_IDLE_MS
+		interval = gAppNextMs;
+#endif
+		if (RF_SessionActive())
+			interval = APP_TICK_MIN_MS;
+		else if (gSystemRest)
+			interval = SYSTEM_REST_MS;
+		SYSTEM_WaitUntil(last + interval);
 		now = SYSTEM_Ms();               /* the next tick is told how long this one really was */
 		gAppTickMs = (uint16_t)(now - last > 250u ? 250u : now - last);
 		last = now;

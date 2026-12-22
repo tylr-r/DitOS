@@ -1,5 +1,17 @@
 # Reverse-engineering notes (stock v0.27, `app.bin` at 0x01E00100)
 
+## DitOS CPU measurements (2026-12-21)
+
+On the NRFB V0.05 test radio running rust04, the RUNNING page showed 97% after
+6.5 seconds without serial traffic. Quiet Home ticks were usually 5 to 6 ms.
+RUNNING ticks were usually 2 to 3 ms with some at 86 to 93 ms. The percentage
+includes waits inside `APP_Tick` and excludes `SYSTEM_WaitUntil`.
+
+The rust05 emulator averaged 2,222 instructions per quiet Home tick across 40
+ticks spaced 5 ms apart. The previous build averaged 4,398. RUNNING wrote
+1,008 pixels when one row changed and zero on an unchanged refresh. The earlier
+rust05 build wrote 7,056 each refresh. Hardware measurements are pending.
+
 ## App storage capacity (2026-12-16)
 
 Storage revision 2 exposes the usable 4076 bytes in each existing 4 KB data

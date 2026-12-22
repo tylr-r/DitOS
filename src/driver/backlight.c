@@ -130,7 +130,19 @@ void BACKLIGHT_Refresh(uint16_t ms)
 	if (s_fade) {
 		s_fade = s_fade > ms ? (uint16_t)(s_fade - ms) : 0u;
 		drive(s_fade_from * s_fade / FADE_MS);
-	} else if (pwm_configured() || lit())
+		return;
+	}
+	/* PWM runs in hardware. Recheck its configuration at 20 Hz instead of
+	 * reprogramming Timer 0 and PB7 every loop. Apply level changes at once. */
+	static uint8_t level, app;
+	static uint16_t elapsed;
+	elapsed = (uint16_t)(elapsed + ms);
+	if (elapsed < 50u && level == gBacklightLevel && app == s_app)
+		return;
+	level = gBacklightLevel;
+	app = s_app;
+	elapsed = 0;
+	if (pwm_configured() || lit())
 		BACKLIGHT_Set(true);
 }
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""The PC side of the radio's remote-control monitor (src/app/monitor.h; ENABLE_DEBUGGING builds).
+"""The PC side of the radio's remote-control monitor (src/app/monitor.h; ENABLE_REMOTE or ENABLE_DEBUGGING builds).
 
 One process owns the cable's serial port and logs everything the radio says (build/radiomon.log, with times);
 commands come in on a local TCP port, one line each, and the reply ('@' lines up to "@ok" / "@err") goes back.
 Unasked '#' lines (events: APRS packets heard, FSK sync words) only go to the log.
 
+    python tools/radiomon.py cpu --port COM7              # direct read-only samples, without serve
     python tools/radiomon.py serve --port COM7            # keep running (in the background)
     python tools/radiomon.py send "state"                 # a command ('!' added); prints the reply
     python tools/radiomon.py send "app stat"
@@ -16,6 +17,7 @@ only if this is stopped first (one program per serial port).
 import argparse
 import os
 import queue
+import re
 import socket
 import socketserver
 import sys
@@ -146,9 +148,51 @@ def tail(n):
         return '(no log yet)'
 
 
+def cpu_sample(port):
+    """Request the last completed CPU window. Ignore unrelated event lines."""
+    port.write(b'!state\r\n')
+    end = time.monotonic() + 3
+    row = None
+    while time.monotonic() < end:
+        line = port.readline().decode('ascii', 'replace').strip()
+        if line.startswith('@err'):
+            raise RuntimeError(line)
+        if line.startswith('@screen '):
+            row = line
+        if line == '@ok' and row:
+            match = re.search(r' up_ms (-?\d+) cpu (100|[1-9]?\d) tick (\d+)$', row)
+            if not match:
+                raise RuntimeError('No CPU reading in !state. This requires the updated rust05 build.')
+            uptime, load, tick = map(int, match.groups())
+            screen = row.split(' freq ', 1)[0][8:].removeprefix('APP app ').replace('_', ' ')
+            usage = 'warming up' if 0 <= uptime < 1000 else f'{load}%'
+            return f'{screen}   CPU {usage}   Tick {tick} ms'
+    raise RuntimeError('No complete !state reply from the radio.')
+
+
+def watch_cpu(name, count):
+    import serial
+    with serial.Serial(baudrate=115200, timeout=0.3, write_timeout=2) as port:
+        port.dtr = port.rts = False
+        port.port = name
+        port.open()
+        port.reset_input_buffer()
+        i = 0
+        while True:
+            start = time.monotonic()
+            print(stamp(), cpu_sample(port), flush=True)
+            i += 1
+            if i == count:
+                return
+            time.sleep(max(0, start + 1 - time.monotonic()))
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest='what', required=True)
+    cpu = sub.add_parser('cpu', help='watch CPU load directly over the programming cable')
+    cpu.add_argument('--port', required=True)
+    cpu.add_argument('--count', type=int, help='stop after this many samples (default: until Ctrl+C)')
     s = sub.add_parser('serve')
     s.add_argument('--port', default='COM7')
     s.add_argument('--baud', type=int, default=115200)
@@ -158,7 +202,17 @@ def main():
     lg = sub.add_parser('log')
     lg.add_argument('-n', type=int, default=40)
     a = ap.parse_args()
-    if a.what == 'serve':
+    if a.what == 'cpu':
+        if a.count is not None and a.count < 1:
+            ap.error('--count must be positive')
+        try:
+            watch_cpu(a.port, a.count)
+        except KeyboardInterrupt:
+            pass
+        except (OSError, RuntimeError, ImportError) as e:
+            print(e, file=sys.stderr)
+            return 1
+    elif a.what == 'serve':
         serve(a)
     elif a.what == 'send':
         try:

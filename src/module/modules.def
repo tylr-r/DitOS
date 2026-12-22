@@ -287,4 +287,4 @@ gap 0 0    # was MARINE (id 21): an app of the apps repo now
 gap 0 0      # was ANTENNA: free
 gap 0 64    # was TIMER (id 23): an app of the apps repo now
 gap 0 0    # was TEXT (id 28): an app of the apps repo now
-module taskman  40 2      0     TASKS      hidden 1.0  -    # in FINDHUB's place (id 27, an app of the apps repo now); was part of the system until 1.0.19
+module taskman  40 2      0     TASKS      hidden 1.1  -    # in FINDHUB's place (id 27, an app of the apps repo now); was part of the system until 1.0.19

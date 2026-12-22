@@ -15,6 +15,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* The DAC, SDK heap and fast clock are also used without the broadcast receiver. */
+#if APP_FM_ENABLE || defined(DITOS_DAC_ONLY)
+#define JL_AUDIO_ENABLE 1
+#else
+#define JL_AUDIO_ENABLE 0
+#endif
+
 /* FM bring-up aids (Nov 2026): the step trace, heartbeat, live counters, the FM cable monitor and log. Off, also in
  * debug builds since 1.0.22 (a debug system has to fit the patch stage too): set it to 1 here for bring-up work */
 #ifndef FM_BRINGUP

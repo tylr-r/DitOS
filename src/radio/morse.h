@@ -50,6 +50,15 @@ typedef struct {
 void    MORSE_DecReset(MorseDec_t *d);
 /* returns a character, ' ' after a word gap, '*' for a code it doesn't know, or 0 */
 char    MORSE_DecTick(MorseDec_t *d, bool key, uint16_t ms);
+/* On Home, once the word gap has been reported, more silence cannot
+ * change the output. Keep the speed history and finish any pending edge. */
+static inline char MORSE_Listen(MorseDec_t *d, bool key, uint16_t ms)
+{
+	if (!key && d->spaced && !d->n && !d->key && !d->same)
+		return 0;
+	return MORSE_DecTick(d, key, ms);
+}
+
 uint8_t MORSE_DecWpm(const MorseDec_t *d);  /* the speed it has learned */
 
 /* Where the receive key comes from (the MORSE app sets it; the main screen's decoder uses it too):

@@ -11,8 +11,14 @@ static const Range_t HAM_EU[] = { { 14400000u, 14600000u }, { 43000000u, 4400000
 static const Range_t HAM_AU[] = { { 14400000u, 14800000u }, { 42000000u, 45000000u } };   /* ACMA LCD */
 #endif
 
+#define INITIAL_REGION (TXLOCK_REGIONS ? (TXLOCK_REGION ? (Region_t)TXLOCK_REGION : REGION_DEFAULT) : REGION_ITU)
+static Region_t s_region = INITIAL_REGION;
+#ifdef DITOS_US_HAM_GMRS
+/* Local DitOS build only. start_from_stock restores any saved lock, including HAM and LOCKED. */
+static TxLock_t s_mode = INITIAL_REGION == REGION_US ? TXL_HAM_LOCAL : TXL_HAM;
+#else
 static TxLock_t s_mode = TXL_HAM;
-static Region_t s_region = TXLOCK_REGIONS ? (TXLOCK_REGION ? (Region_t)TXLOCK_REGION : REGION_DEFAULT) : REGION_ITU;
+#endif
 
 bool TXLOCK_RegionFixed(void)
 {

@@ -86,9 +86,12 @@ ifneq ($(ENABLE_APP_FM),1)
 override ENABLE_APP_FMTX := 0
 endif
 
+# Both the broadcast receiver and DitOS's audio-only profile provide the SDK runtime.
+JL_AUDIO := $(filter 1,$(ENABLE_APP_FM) $(DITOS_DAC_ONLY))
+
 # The BLE backend: Bluetooth Low Energy scanning and advertising on JieLi's own controller library, run from our
 # main loop (src/platform/jl_sdk/bt_le.c, bt_glue.c), only while a Bluetooth app uses it. Needs build/sdk/btctrler.a
-# (sh tools/sdk/fm_libs.sh <sdk clone>) and the FM radio's glue (ENABLE_APP_FM); without them the build has no
+# (sh tools/sdk/fm_libs.sh <sdk clone>) and the audio runtime; without them the build has no
 # Bluetooth (src/bt/bt_none.c) and the Bluetooth apps say so. Closed (Apache-2.0) library code: docs/THIRD-PARTY.md.
 ENABLE_BT_LE        ?= 1
 # Only paired phones and PCs may use the Bluetooth serial link (BT SERIAL, BT CHIRP, installing apps over Bluetooth):
@@ -96,8 +99,8 @@ ENABLE_BT_LE        ?= 1
 # paired. 0 = pairing is offered but not needed.
 ENABLE_BT_PAIRED_ONLY ?= 1
 ifeq ($(ENABLE_BT_LE),1)
-ifneq ($(ENABLE_APP_FM),1)
-$(warning ENABLE_BT_LE needs ENABLE_APP_FM (its glue and libraries); Bluetooth is left out)
+ifeq ($(JL_AUDIO),)
+$(warning ENABLE_BT_LE needs the SDK audio runtime; Bluetooth is left out)
 override ENABLE_BT_LE := 0
 else ifeq ($(wildcard build/sdk/btctrler.a),)
 $(warning ENABLE_BT_LE: build/sdk/btctrler.a not found (tools/sdk/fm_libs.sh); Bluetooth is left out)
@@ -146,4 +149,8 @@ FEATURE_FLAGS := -DINPUT_ENABLE=$(ENABLE_INPUT) -DPROGRAM_ENABLE=$(ENABLE_CHIRP)
 # CHIRP over the BLE serial link (the BT CHIRP app of the apps repo): the BLE backend and CHIRP programming
 ifeq ($(ENABLE_BT_LE)$(ENABLE_CHIRP),11)
 FEATURE_FLAGS += -DPROGRAM_BT=1
+endif
+
+ifeq ($(DITOS_DAC_ONLY),1)
+FEATURE_FLAGS += -DDITOS_DAC_ONLY
 endif

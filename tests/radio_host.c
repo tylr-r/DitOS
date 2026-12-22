@@ -193,14 +193,21 @@ int main(void)
 	gVfo.squelch = 3;
 	at(14552000u);
 	rssi = 60;
+	CHECK(!RADIO_Quiet(), "keep fast polling during receiver settling");
 	ticks(20);
 	CHECK(RADIO_State() == RADIO_RX && !amp && af == BK4819_AF_MUTE, "closed on noise");
+	CHECK(RADIO_Quiet(), "settled silence allows idle scheduling");
 	rssi = 200;
-	ticks(5);
+	ticks(1);
+	CHECK(!RADIO_Quiet() && !amp, "first carrier sample wakes polling before audio opens");
+	ticks(4);
 	CHECK(RADIO_State() == RADIO_RX_OPEN && amp && led_rx && af == BK4819_AF_FM, "opens on signal");
 	rssi = 60;
 	ticks(30);
 	CHECK(RADIO_State() == RADIO_RX && !amp, "closes again");
+	CHECK(!RADIO_Quiet(), "keep fast polling through the CW hang time");
+	ticks(120);
+	CHECK(RADIO_Quiet(), "idle again after 1500 ms of silence");
 	/* sleep mode (app.c sleep_tick): the receiver asleep hears nothing; RADIO_Apply wakes it */
 	rssi = 200;
 	RADIO_RxSleep();
@@ -240,6 +247,13 @@ int main(void)
 		ticks(10);
 		CHECK(r == 200 && !amp && RADIO_State() == RADIO_RX && reg30 == 0xBFF1, "probe reads RSSI, stays muted");
 		CHECK(test_pins[PIN_RX_FRONT] == 0 && (reg33 & BK4819_GPIO_RX_UHF), "probe sets the UHF front end");
+		CHECK(!RADIO_ProbeCandidate(43950000u, 0), "weak bins stay muted");
+		CHECK(RADIO_ProbeCandidate(43950000u, r) && !amp, "strong bin waits for squelch");
+		RADIO_ProbeUnmute(43950000u);
+		CHECK(RADIO_ProbeListening() && amp && led_rx && af == BK4819_AF_FM, "spectrum plays a confirmed hit");
+		CHECK(tuned_freq == 43950000u && gVfo.freq == 14552000u, "probe audio keeps VFO intact");
+		RADIO_ProbeListen(0);
+		CHECK(!amp && !led_rx && !RADIO_ProbeListening(), "spectrum mutes before resuming");
 	}
 	RADIO_ProbeEnd();
 	ticks(5);
@@ -305,6 +319,7 @@ int main(void)
 		css_heard_mask = 0;
 		ticks(10);
 		CHECK(RADIO_State() == RADIO_RX && !amp, "carrier without the tone: stays shut");
+		CHECK(!RADIO_Quiet(), "carrier waiting for CTCSS keeps fast polling");
 		css_heard_mask = 1u << BK4819_TONE_CTCSS;
 		ticks(5);
 		CHECK(RADIO_State() == RADIO_RX_OPEN && amp, "tone heard: opens");

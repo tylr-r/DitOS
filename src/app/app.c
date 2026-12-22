@@ -35,6 +35,7 @@
 #include "app/keytest.h"
 #endif
 #include "app/monitor.h"
+#include "app/monpic.h"
 #include "app/audiolink.h"
 #include "app/remset.h"
 /* The APRS app's settings on the Remote page: in the system, shown when the app is installed (it is in the apps repo since
@@ -87,16 +88,12 @@
 #include "ui/screen_menu.h"
 #include "ui/theme.h"
 #include "ui/status.h"
-#if APP_FM_ENABLE
 #include "platform/jl_sdk/fmrx.h"
-#endif
 #if APP_FMTX_ENABLE
 #include "platform/jl_sdk/fmtx.h"
 #define POWER_SWITCH_OFF() (FMTX_IsOpen() ? FMTX_PowerSense() : GPIO_CheckBit(PIN_POWER_SENSE))
 #else
 #define POWER_SWITCH_OFF() GPIO_CheckBit(PIN_POWER_SENSE)
-#endif
-#if APP_FM_ENABLE
 #endif
 
 
@@ -159,9 +156,11 @@ static uint8_t  s_batt_show;             /* 0 icon, 1 percent, 2 volts; saved in
 static const char *s_note;              /* a message on the bottom line for a few seconds (saving, loading) */
 static uint16_t s_note_color;
 static uint32_t s_note_ms;
+static bool     s_note_changed;
 
 static void note(const char *text, uint16_t color)
 {
+	s_note_changed = true;
 	s_note = text;
 	s_note_color = color;
 	s_note_ms = 4000u;
@@ -377,6 +376,10 @@ static void mode_load(void)
 		uint8_t v[2];
 		EXTFLASH_Read(MODE_REC + 25u, v, sizeof v);
 		s_one = v[1] == 'V' && v[0] == 1u;
+#ifdef RUST_HOME
+		if (v[1] != 'V')
+			s_one = true;
+#endif
 		EXTFLASH_Read(MODE_REC + 27u, v, sizeof v);
 		s_skip_time = v[1] == 'T' && v[0] <= 3u ? v[0] : 0u;
 	}
@@ -513,9 +516,9 @@ static void cw_tick(void)
 	}
 	if (s_screen == SCREEN_MAIN && RADIO_State() != RADIO_TX)
 		/* not what dual watch hears on the other side */
-		c = MORSE_DecTick(&s_cw.d, !s_peek && RADIO_CwKey(gMorseSource == MORSE_SRC_TONE, gMorseToneLevel, 0),
+		c = MORSE_Listen(&s_cw.d, !s_peek && RADIO_CwKey(gMorseSource == MORSE_SRC_TONE, gMorseToneLevel, 0),
 		                  APP_TICK_MS);
-	else
+	else if (s_cw.d.hn || s_cw.d.key || s_cw.d.same || !s_cw.d.spaced)
 		MORSE_DecReset(&s_cw.d);
 	if (c) {
 		/* Noise and fading come out as E, T and I (one or two elements; Sean, 2026-11-28: "cw keeps saying
@@ -770,11 +773,12 @@ static void timer_text(UiStatus_t *v)
 {
 	const AppTimer_t *w = s_timer[1].on ? &s_timer[1] : &s_timer[0];
 	char *p = v->battery_text;
-	uint32_t s = timer_passed(w);
+	uint32_t s;
 
 	v->timer = 0;
-	if (!MODULES_Find(MOD_TIMER))
+	if ((!w->on && !s_timer_end_ms) || !MODULES_Find(MOD_TIMER))
 		return;
+	s = timer_passed(w);
 	if (s_timer_end_ms) {
 		v->timer = COLOR_TX;
 		s = 0;
@@ -849,13 +853,22 @@ static void main_view(UiMain_t *v)
 	char b[12];
 
 	/* while dual watch looks at the other side, gVfo is that side's; the active side is in s_side[] */
+	v->single = s_one && !gStock.raw[SET_DUAL_WATCH];
 	side_view(&v->side[s_active], s_active, s_peek ? &s_side[s_active].vfo : &gVfo, s_mr, s_ch, s_ch_name);
-	side_view(&v->side[other], other, &o->vfo, o->mr, o->ch, o->name);
+	if (!v->single || s_peek)
+		side_view(&v->side[other], other, &o->vfo, o->mr, o->ch, o->name);
 	v->active = s_active;
 	if (!s_peek || s_peek_held) {
 		UiSide_t *u = &v->side[tuned];
 		u->state = st == RADIO_TX ? UI_STATE_TX : st == RADIO_RX_OPEN ? UI_STATE_RX : UI_STATE_IDLE;
-		u->meter = st == RADIO_TX ? UI_METER_BARS : meter_bars();
+		/* The compact view only draws a receive meter on an open channel.
+		 * Avoid another BK4819 squelch read for a bar we won't draw. */
+#ifdef RUST_HOME
+		if (v->single && !s_entry_len && st == RADIO_RX)
+			u->meter = 0;
+		else
+#endif
+			u->meter = st == RADIO_TX ? UI_METER_BARS : meter_bars();
 		if (BCAST_On()) {                /* broadcast FM playing: its own level */
 			u->state = UI_STATE_RX;
 			u->meter = BCAST_Bars(UI_METER_BARS);
@@ -884,9 +897,23 @@ static void main_view(UiMain_t *v)
 	}
 
 	v->dual_watch = s_dw_runs;           /* gone while it is paused (Sean, 2026-11-28) */
-	v->single = s_one && !gStock.raw[SET_DUAL_WATCH];
 	v->scan = SCAN_Active() || SCAN_Holding();
 	v->scan_hold = SCAN_Holding();
+#ifdef RUST_HOME
+	/* The single view shows the exact split and distinguishes TX-only and RX-only tones. */
+	const Vfo_t *home = s_peek ? &s_side[s_active].vfo : &gVfo;
+	v->home_tx = home->rx_only ? 0 : home->tx_freq;
+	v->home_tones = (TONE_Kind(home->rx_tone) != TONE_NONE ? 1 : 0)
+	              | (TONE_Kind(home->tx_tone) != TONE_NONE ? 2 : 0);
+	if (v->single && s_mr && s_ch >= 0) {
+		UiSide_t *u = &v->side[s_active];
+		copy_text(u->big, s_ch_name, sizeof u->big);
+		if (v->scan || !zone_of(s_active)) {
+			copy_text(u->label, "CH", sizeof u->label);
+			UI_FormatDec(u->label + 2, (uint32_t)s_ch + 1, 3);
+		}
+	}
+#endif
 	scan_progress(v);
 	v->lamp = s_lamp_mode != 0;
 	v->strobe = s_lamp_mode == 2;
@@ -932,7 +959,11 @@ static void main_view(UiMain_t *v)
 		*p++ = 'S';
 		*p = 0;
 		v->bottom_color = COLOR_TX;
-	} else if ((RADIO_State() == RADIO_TX || RADIO_State() == RADIO_RX_OPEN) && s_trx_ms >= 1000u && !s_dtmf_len && !cw_shown()) {
+	} else if ((RADIO_State() == RADIO_TX || RADIO_State() == RADIO_RX_OPEN) && s_trx_ms >= 1000u && !s_dtmf_len && !cw_shown()
+#ifdef RUST_HOME
+	           && !(v->single && v->scan && RADIO_State() == RADIO_RX_OPEN) /* keep the channel settings visible */
+#endif
+	          ) {
 		/* how long this transmission or reception has gone on: "TX 0:42" */
 		uint32_t t = s_trx_ms / 1000u;
 		char *p = v->bottom;
@@ -980,20 +1011,41 @@ static void main_view(UiMain_t *v)
 
 /* Sweep and silent candidate checks share one wall-clock cadence. RX, hold, TX, scan start/stop
  * and full redraws bypass it. Reuse the old two-byte draw timer; wrap is unsigned. */
-static bool main_draw_due(void)
+static bool main_draw_due(bool input)
 {
 	static uint16_t drawn_at;
-	uint16_t now = (uint16_t)SYSTEM_Ms();
-	bool scanning = SCAN_Active() && !SCAN_Holding() && RADIO_State() != RADIO_RX_OPEN && RADIO_State() != RADIO_TX;
+	uint16_t now = (uint16_t)gAppsUptimeMs;
+	uint16_t age = (uint16_t)(now - drawn_at);
+	bool active = SCAN_Active();
+	bool scanning = active && !SCAN_Holding() && RADIO_State() != RADIO_RX_OPEN && RADIO_State() != RADIO_TX;
 	bool was = s_view.scan && !s_view.scan_hold && s_view.side[s_view.active].state == UI_STATE_IDLE;
-	if (scanning && was && !s_redraw && (uint16_t)(now - drawn_at) < 100u)
+	if (!input && !s_redraw && scanning && was && age < 100u)
 		return false;
+	/* Reuse the last snapshot between events. Keep the UI live for changing text,
+	 * timers and meters. A channel, key, RX/TX or scan transition draws right away. */
+	if (!input && !s_redraw && !s_note_changed && s_view.single && s_one && !gStock.raw[SET_DUAL_WATCH] &&
+	    !s_entry_len && !s_view.entry[0] && !s_tscan && !active && !s_view.scan &&
+	    !s_peek && s_view.active == s_active && s_view.side[s_active].freq == gVfo.freq) {
+		RadioState_t state = RADIO_State();
+		uint8_t prev = s_view.side[s_active].state;
+		if (state == RADIO_RX && prev == UI_STATE_IDLE) {
+			if (age < 40u)
+				return false;
+			bool transient = (!s_note_ms && s_view.bottom[0]) || s_dtmf_len || cw_shown() ||
+			                 s_view.battery_low || s_timer_end_ms || s_timer[0].on || s_timer[1].on;
+			if (!transient && age < 250u)
+				return false;
+		} else if (state == RADIO_RX_OPEN && prev == UI_STATE_RX && age < 50u)
+			return false;
+	}
 	drawn_at = now;
 	return true;
 }
 
 static void draw_main(void)
 {
+	status_fill();
+	s_note_changed = false;
 	main_view(&s_view);
 	UI_MainDraw(&s_view, s_redraw);
 }
@@ -1042,13 +1094,23 @@ static const char *const L_MENU_EXIT[] = { "5S", "10S", "15S", "20S", "25S", "30
  * are SPECTRUM, SIG METER, FREQ COPY and WEATHER from before any app could be picked (start_from_stock). MONITOR on a key
  * that is held: open while it is; else on until pressed again. While transmitting, = held always sends 1750 Hz. */
 enum { KA_NONE, KA_MONITOR, KA_SCAN, KA_AB, KA_VM, KA_BW, KA_POWER, KA_LAMP, KA_DW, KA_LOCK, KA_SQL_UP = 12, KA_SQL_DOWN,
-       KA_REVERSE = 15, KA_TOVFO, KA_TEMP_SKIP = 18, KA_APP0 = 23, KA_MAX = 63 };
-static const char *const L_KEYACT[] = { "NONE", "MONITOR", "SCAN", "A/B", "VFO/MR", "W/N", "POWER",
+       KA_REVERSE = 15, KA_TOVFO, KA_TEMP_SKIP = 18, KA_SMART_SCAN = 19, KA_BAND_SCAN = 20,
+       KA_APP0 = 23, KA_MAX = 63 };
+static const char *const L_KEYACT[] = { "NONE", "MONITOR", "SCAN",
+#ifdef RUST_HOME
+                                        "SMART SCAN", "SPECTRUM SCAN",
+#endif
+                                        "A/B", "VFO/MR", "W/N", "POWER",
                                         "LAMP", "WATCH MODE", "KEY LOCK",
                                         "SQUELCH +", "SQUELCH -", "REVERSE", "CH TO VFO", "TEMP SKIP" };
-static const uint8_t KA_IDS[] = { KA_NONE, KA_MONITOR, KA_SCAN, KA_AB, KA_VM, KA_BW, KA_POWER, KA_LAMP, KA_DW, KA_LOCK,
+static const uint8_t KA_IDS[] = { KA_NONE, KA_MONITOR, KA_SCAN,
+#ifdef RUST_HOME
+                                  KA_SMART_SCAN, KA_BAND_SCAN,
+#endif
+                                  KA_AB, KA_VM, KA_BW, KA_POWER, KA_LAMP, KA_DW, KA_LOCK,
                                   KA_SQL_UP, KA_SQL_DOWN, KA_REVERSE, KA_TOVFO, KA_TEMP_SKIP };   /* as L_KEYACT */
 #define KA_N ((int)sizeof KA_IDS)
+_Static_assert(sizeof L_KEYACT / sizeof *L_KEYACT == KA_N, "Button actions and labels must match");
 enum { K_EQ, K_EQ2, K_EQHOLD, K_LAMP, K_AB, K_VM, K_MENU, K_COUNT };
 static uint8_t s_key_act[K_COUNT] = { [K_EQHOLD] = KA_MONITOR, [K_LAMP] = KA_LAMP };
 static uint8_t s_key_sub[K_COUNT];       /* a key set to an app: 0 opens it, 1-4 its shortcut (APP_SHORTCUTS) */
@@ -1951,8 +2013,18 @@ static void menu_change(int i, int dir)
 	RADIO_Apply();
 }
 
+#ifdef RUST_HOME
+#include "quick.h"
+#endif
+
 static void draw_menu(void)
 {
+#ifdef RUST_HOME
+	if (s_quick) {
+		quick_draw();
+		return;
+	}
+#endif
 	UiMenu_t m;
 	char b[14];
 	char ver[12];
@@ -2070,6 +2142,9 @@ static void menu_show(void)
 static void go(Screen_t s)
 {
 	if (s == SCREEN_MAIN) {
+#ifdef RUST_HOME
+		s_quick = 0;
+#endif
 		if (naming())
 			s_menu_edit = 0;             /* a name being typed is dropped */
 		TEXT_End();
@@ -2392,11 +2467,42 @@ static void scan_map(void)
 	}
 }
 
+#ifdef RUST_HOME
+#include "priority.h"
+#include "band.h"
+
+bool BAND_Limits(uint32_t *lo, uint32_t *hi) { return scan_range(lo, hi); }
+
+bool BAND_Blocked(uint32_t f)
+{
+	ScanTrack *t = track_for(f, -1, false);
+	return skipped(f) || (t && filtered(t));
+}
+
+bool BAND_Signal(uint32_t f, bool open)
+{
+	observe_signal(f, -1, open, true, APP_TICK_MS);
+	return s_dismiss;
+}
+
+void BAND_Release(void)
+{
+	leave_signal(false);
+	s_dismiss = false;
+}
+
+void BAND_Skip(uint32_t f) { SCANSKIP_Frequency(&s_skip, f, s_skip_time * 5u, SYSTEM_Ms()); }
+void BAND_Restore(void) { skip_clear(); clear_filters(); }
+#endif
+
 /* Ordinal in the current eligible list, not an animation or a count of displayed frames.
  * Called only on a display refresh; reads RAM, never the receiver or channel/zone flash. */
 static void scan_progress(UiMain_t *v)
 {
 	v->scan_pos = v->scan_total = 0;
+#ifdef RUST_HOME
+	v->home_from_khz = v->home_to_khz = 0;
+#endif
 	if (!v->scan || v->scan_hold || v->side[v->active].state != UI_STATE_IDLE || v->entry[0])
 		return;
 	if (s_mr) {
@@ -2410,9 +2516,29 @@ static void scan_progress(UiMain_t *v)
 			}
 		}
 	}
+#ifdef RUST_HOME
+	/* Keep the active channel ID and name through sweep, RX and hold. Manual tuning
+	 * uses the frequency limits, with no invented channel count. */
+	if (v->single) {
+		if (!s_mr) {
+			uint32_t lo, hi;
+			if (!scan_range(&lo, &hi)) {
+				lo = FREQ_MIN;
+				hi = FREQ_MAX;
+			}
+			v->home_from_khz = lo / 100u;
+			v->home_to_khz = hi / 100u;
+		}
+		return;
+	}
+#endif
 	/* The scan panel reserves its header for the complete zone name. Normal RX restores its usual label. */
 	if (!s_mr || !zone_of(s_active))
 		copy_text(v->side[v->active].label, s_mr ? "MEMORY" : "VFO", sizeof v->side[0].label);
+#ifdef RUST_HOME
+	if (s_smart_scan && (!s_mr || !zone_of(s_active)))
+		copy_text(v->side[v->active].label, "SMART SCAN", sizeof v->side[0].label);
+#endif
 }
 
 /* the next frequency or channel into gVfo; false: there is none (the scan is over) */
@@ -2423,13 +2549,26 @@ static bool scan_next(void)
 		/* in a zone: its SCAN ADD channels, or, when it has none, all of its channels */
 		for (unsigned pass = 0; pass < (z ? 2u : 1u); pass++) {
 			int n = s_ch;
+#ifdef RUST_HOME
+			if (s_smart_scan) n = s_regular_ch;
+#endif
 			for (unsigned i = 0; i < CHANNEL_COUNT; i++) {
 				n = (n + (int)CHANNEL_COUNT + SCAN_Dir()) % (int)CHANNEL_COUNT;
 				uint8_t want = pass ? s_scan_zone[n >> 3] : s_scan_map[n >> 3];
 				if (!((want & ~s_skip.map[n >> 3]) >> (n & 7) & 1u))
 					continue;
+#ifdef RUST_HOME
+				if (s_smart_scan && priority_hop((uint32_t)n + 1, pass ? s_scan_zone : s_scan_map, 0, 0))
+					return true;
+#endif
 				if (channel_set(n)) {
 					s_scan_fallback = pass != 0;
+#ifdef RUST_HOME
+					if (s_smart_scan) {
+						s_regular_ch = n;
+						s_regular_hops++;
+					}
+#endif
 					return true;
 				}
 			}
@@ -2440,10 +2579,14 @@ static bool scan_next(void)
 	}
 	/* The whole receive range, one end to the other and round again, stepping over the gap (Sean, 2026-12-16: a VFO
 	 * scan is not held in a part of it), or between SCAN FROM and SCAN TO when they are set (issue 137). */
-	uint32_t slo = 0, shi = 0, st = RADIO_Steps[gVfo.step], f = gVfo.freq - gVfo.freq % st;
+	uint32_t slo = 0, shi = 0, st = RADIO_Steps[gVfo.step], cursor = gVfo.freq;
+#ifdef RUST_HOME
+	if (s_smart_scan) cursor = s_regular_freq;
+#endif
+	uint32_t f = cursor - cursor % st;
 	bool ranged = scan_range(&slo, &shi);
 
-	if (ranged && (gVfo.freq < slo || gVfo.freq > shi))
+	if (ranged && (cursor < slo || cursor > shi))
 		f = SCAN_Dir() > 0 ? slo - st : shi + st;      /* from outside: in at the near end */
 	for (unsigned i = 0; i <= SKIP_F; i++) {
 		if (SCAN_Dir() > 0)
@@ -2462,12 +2605,23 @@ static bool scan_next(void)
 		if (!skipped(f))
 			break;
 	}
+#ifdef RUST_HOME
+	if (s_smart_scan) {
+		if (priority_hop(f, 0, ranged ? slo : FREQ_MIN, ranged ? shi : FREQ_MAX))
+			return true;
+		s_regular_freq = f;
+		s_regular_hops++;
+	}
+#endif
 	vfo_retune(f);
 	return true;
 }
 
 static void scan_hop(void)
 {
+#ifdef RUST_HOME
+	leave_signal(false);
+#endif
 	s_scan_wait = 0;
 	if (!FAST_SCAN || !gVfo.squelch) {   /* squelch 0 is always open: nothing to look for */
 		if (scan_next())
@@ -2479,7 +2633,14 @@ static void scan_hop(void)
 		s_sweep = true;
 	}
 	for (int i = 0; i < SWEEP_N && s_sweep; i++) {
-		if (!scan_next() || bc_mode(&gVfo) || RADIO_ProbeHit()) {
+		bool more = scan_next();
+#ifdef RUST_HOME
+		if (more && s_smart_scan) {
+			ScanTrack *t = track_for(gVfo.freq, s_mr ? s_ch : -1, false);
+			if (t && filtered(t)) continue;
+		}
+#endif
+		if (!more || bc_mode(&gVfo) || RADIO_ProbeHit()) {
 			sweep_end();                 /* tuned in full: the squelch decides */
 			SCAN_Found(!bc_mode(&gVfo) && gVfo.mod != MOD_USB && !RADIO_IsAm());
 		}
@@ -2492,6 +2653,16 @@ static void scan_tick(void)
 {
 	if (RADIO_OverlayOn() || !SCAN_Active())
 		return;
+#ifdef RUST_HOME
+	if (s_smart_scan && s_dismiss) {
+		ScanTrack *t = track_for(gVfo.freq, s_mr ? s_ch : -1, false);
+		if (t && filtered(t) && t->seen == gAppsUptimeMs)
+			note("NOISE SKIP 60S", COLOR_INFO);
+		SCAN_Skip();
+		scan_hop();
+		return;
+	}
+#endif
 	if (s_sweep) {
 		scan_hop();
 		return;
@@ -2503,8 +2674,12 @@ static void scan_tick(void)
 		s_scan_wait = (uint16_t)(s_scan_wait + APP_TICK_MS);
 	else {
 		SCAN_SetTick(APP_TICK_MS);
-		if (SCAN_Tick(RADIO_State() == RADIO_RX_OPEN) == SCAN_HOP)
+		if (SCAN_Tick(RADIO_State() == RADIO_RX_OPEN) == SCAN_HOP) {
+#ifdef RUST_HOME
+			leave_signal(s_smart_scan && RADIO_State() == RADIO_RX_OPEN);
+#endif
 			scan_hop();
+		}
 	}
 }
 
@@ -2537,6 +2712,13 @@ static void scan_start(int dir)
 			scan_map();
 		s_scan_from = gVfo.freq;
 		s_scan_from_ch = s_mr ? s_ch : -1;
+#ifdef RUST_HOME
+		s_smart_scan = false;
+		s_regular_ch = s_ch;
+		s_regular_freq = gVfo.freq;
+		s_regular_hops = 0;
+		s_priority_turn = 0;
+#endif
 	}
 
 	SCAN_Start(dir, (ScanResume_t)(m <= 2 ? m : 1), APP_TICK_MS);
@@ -2745,6 +2927,9 @@ static void key_main(KEY_Code_t k)
 			temp_skip();
 		} else if (k == KEY_1) {
 			skip_clear();
+#ifdef RUST_HOME
+			clear_filters();
+#endif
 			note("SKIPS CLEARED", COLOR_INFO);
 		} else {
 			SCAN_Stop();
@@ -2793,6 +2978,9 @@ static void key_main(KEY_Code_t k)
 	else if (k == KEY_ACT_MENU) {
 		s_menu_edit = 0;
 		s_menu_sec = -1;
+#ifdef RUST_HOME
+		s_quick = Q_HISTORY;
+#endif
 		go(SCREEN_MENU);
 	} else if (k == KEY_ACT_BW) {
 		menu_change(M_BW, +1);           /* W, N, and WFM where the FM receiver reaches */
@@ -2872,6 +3060,10 @@ static void reboot_to_rescue(void)
 
 /* ------------------------------------------------------------------------------------------- apps (app/apps.h) */
 static const AppDef_t *s_app;            /* the app open (SCREEN_APP) */
+/* Fixed for this open, even for a module loaded from the shelf. Only read with s_app set.
+ * ID zero also denotes system apps, so never use this to identify FM or grant RF access. */
+static uint8_t s_app_id;
+static bool    s_app_bt;
 
 /* ---- for the apps (app/apps.h): the selected side, as the main screen's keys change it */
 bool        APP_ChannelMode(void) { return s_mr; }
@@ -2964,6 +3156,9 @@ static Since_t s_since[SINCE_MAX] __attribute__((section(".ram2.since")));
 void APP_HeardClear(void)
 {
 	s_heard.n = 0;
+#ifdef RUST_HOME
+	clear_learning();
+#endif
 	for (unsigned i = 0; i < SINCE_MAX; i++)
 		s_since[i].end = 0;
 }
@@ -3011,6 +3206,26 @@ static void heard_tick(void)
 	const Side_t *o = &s_side[s_active ^ 1u];
 	int16_t ch = (int16_t)(s_peek ? (o->mr ? o->ch : -1) : s_mr ? s_ch : -1);
 	Reception_t *h = &s_heard.h[0];
+#ifdef RUST_HOME
+	if (s_app == &LOCAL_BAND && BAND_Active()) {
+		ms = 0;
+		return;  /* the app observes its probe frequency, never the home channel */
+	}
+	RadioState_t state = RADIO_State();
+	if (state == RADIO_RX && !s_open_track) {
+		/* No pending call to close. A falling edge still goes through observe_signal. */
+		s_dismiss = false;
+		ms = 0;
+		return;
+	}
+	if (s_sweep || RADIO_OverlayOn() || RADIO_MonitorOn() || !gVfo.squelch ||
+	    (state != RADIO_RX && state != RADIO_RX_OPEN)) {
+		leave_signal(false);
+		s_dismiss = false;
+	} else {
+		observe_signal(gVfo.freq, ch, state == RADIO_RX_OPEN, SCAN_Active() && s_smart_scan, APP_TICK_MS);
+	}
+#endif
 
 	if (RADIO_State() != RADIO_RX_OPEN || RADIO_MonitorOn() || !gVfo.squelch) {
 		ms = 0;
@@ -3068,8 +3283,8 @@ static void bg_swap(void)
 	}
 }
 
-/* platform/jl_sdk/fm_glue.c: whose an app's malloc is; builds without FM have no app heap, so these do nothing */
-#if !APP_FM_ENABLE
+/* platform/jl_sdk/fm_glue.c: whose an app's malloc is; builds without the audio runtime have no app heap, so these do nothing */
+#if !JL_AUDIO_ENABLE
 uint8_t gAppHeapMark;
 void FMGLUE_AppBlocks(uint32_t from, uint32_t to) { (void)from; (void)to; }
 #else
@@ -3348,10 +3563,12 @@ static void app_open(const AppDef_t *a)
 	RADIO_Monitor(false);
 	s_app_from = s_screen;
 	s_app = a;
+	s_app_id = MODULES_Id(a);
+	s_app_bt = bt_app(a);
 	s_call_app = 0;
 	if (s_news == a)
 		s_news = 0;
-	if (s_bg_again && s_bg_again == MODULES_Id(a))
+	if (s_bg_again && s_bg_again == s_app_id)
 		s_bg_again = 0;
 	if (s_bg == a) {                     /* as it was left */
 		bg_swap();
@@ -3425,7 +3642,7 @@ static void bt_pair_tick(void)
 {
 	static char pin[12] = "CODE ";
 	static bool shown;
-	bool theirs = s_app && (s_app == MODULES_Find(MOD_BTSERIAL) || s_app == MODULES_Find(MOD_BTCHIRP));
+	bool theirs = s_app && (s_app_id == MOD_BTSERIAL || s_app_id == MOD_BTCHIRP);
 	int32_t pk = theirs ? -1 : BT_Passkey();
 
 	BT_Private(gMonBt && !theirs);
@@ -3449,8 +3666,10 @@ static void bt_pair_tick(void)
 		shown = true;
 	} else if (shown) {
 		shown = false;
-		if (s_note == pin)               /* the phone dropped the pairing before it was typed: the code stays 30 s (issue 134) */
+		if (s_note == pin) {             /* retain an interrupted pairing code for 30 s */
 			s_note_ms = BT_PairState() == BT_PAIR_PAIRED ? 0u : 30000u;
+			s_note_changed = true;
+		}
 	}
 }
 #else
@@ -3460,7 +3679,7 @@ static void bt_switch(void) {}
 /* the remote control's link, and the app in the background */
 static void bg_tick(void)
 {
-	bool taken = BCAST_On() || bt_app(s_app);
+	bool taken = BCAST_On() || (s_app && s_app_bt);
 #if MON_ENABLE
 	static uint32_t alone;
 
@@ -3670,6 +3889,9 @@ static void menu_enter(void)
 
 static void menu_open(int sec, int id)
 {
+#ifdef RUST_HOME
+	s_quick = 0;
+#endif
 	s_menu_sec = (int8_t)sec;
 	s_menu_sel = (uint8_t)id;
 	s_menu_edit = 0;
@@ -3759,9 +3981,59 @@ static void batcal_reset(void)
 #endif
 }
 
+#ifdef RUST_HOME
+static void smart_scan_start(void)
+{
+	tscan_stop();
+	scan_start(+1);
+	s_smart_scan = true;
+	go(SCREEN_MAIN);
+}
+
+static void quick_key(KEY_Code_t k, int digit)
+{
+	if (k == KEY_ACT_EXIT) {
+		go(SCREEN_MAIN);
+		return;
+	}
+	if (k == KEY_ACT_UP || k == KEY_ACT_DOWN) {
+		s_quick = (s_quick - 1 + (k == KEY_ACT_UP ? Q_SETTINGS - 1 : 1)) % Q_SETTINGS + 1;
+		menu_show();
+		return;
+	}
+	if (digit >= 1 && digit <= Q_SETTINGS)
+		s_quick = (uint8_t)digit;
+	else if (k != KEY_ACT_MENU)
+		return;
+	switch (s_quick) {
+	case Q_HISTORY: app_open(MODULES_Find(MOD_HEARD)); break;
+	case Q_SCAN: smart_scan_start(); break;
+	case Q_BAND: app_open(&LOCAL_BAND); break;
+	case Q_GRAPH: app_open(&LOCAL_GRAPH); break;
+	case Q_SQL:
+		s_quick = 0;
+		menu_open(0, M_SQL);
+		menu_enter();
+		break;
+	case Q_SETTINGS:
+		s_quick = 0;
+		s_menu_page_sel = 0;
+		s_redraw = true;
+		break;
+	}
+}
+#endif
+
 static void key_menu(KEY_Code_t k)
 {
 	int d = KEY_Digit(k);
+
+#ifdef RUST_HOME
+	if (s_quick) {
+		quick_key(k, d);
+		return;
+	}
+#endif
 
 	s_menu_say = 0;
 	if (s_menu_rst) {
@@ -3950,6 +4222,12 @@ static bool key_holds(KEY_Code_t k)
 	                                   || (k == KEY_ACT_VM && s_key_act[K_VM]) || (k == KEY_ACT_MENU && s_key_act[K_MENU]));
 }
 
+#define EQ_DOUBLE_MS 300u
+#ifdef DITOS_IDLE_MS
+uint8_t gAppNextMs;
+static uint16_t s_fast_keys_ms;
+#endif
+
 static KEY_Code_t key_event(void)
 {
 	static KEY_Code_t last = KEY_INVALID, queued = KEY_INVALID, cand = KEY_INVALID;
@@ -3961,6 +4239,13 @@ static KEY_Code_t key_event(void)
 	raw = mon_key(raw);
 #endif
 
+#ifdef DITOS_IDLE_MS
+	/* Speed up on the first raw edge, before debounce. Cover the side key's second tap. */
+	if (raw != KEY_INVALID || last != KEY_INVALID)
+		s_fast_keys_ms = EQ_DOUBLE_MS + KEY_DEBOUNCE_MS;
+	else
+		s_fast_keys_ms = s_fast_keys_ms > APP_TICK_MS ? s_fast_keys_ms - APP_TICK_MS : 0;
+#endif
 	/* a new reading counts once it has stayed KEY_DEBOUNCE_MS (the loop polls every few ms now) */
 	if (raw != cand) {
 		cand = raw;
@@ -4051,7 +4336,9 @@ static const char HELP_MAIN[] =
 	"7  VOX (HOLD)\n"
 	"8  WATCH MODE\n"
 	"9  MONITOR\n"
+#if APP_FM_ENABLE
 	"0  FM RADIO\n"
+#endif
 	"#  SCAN\n"
 	"F *  TONE SCAN\n"
 	"F UP/DN  SQUELCH\n"
@@ -4447,7 +4734,8 @@ static void dw_tick(bool busy)
 {
 	if (RADIO_State() == RADIO_TX)
 		DW_Pause();                      /* a reply comes on the same side */
-	switch (DW_Tick(gStock.raw[SET_DUAL_WATCH] != 0, busy, RADIO_Carrier(), APP_TICK_MS)) {
+	bool enabled = gStock.raw[SET_DUAL_WATCH] != 0;
+	switch (DW_Tick(enabled, busy, enabled && !busy && RADIO_Carrier(), APP_TICK_MS)) {
 	case DW_BEGIN:
 		dw_begin();
 		break;
@@ -4525,6 +4813,7 @@ static void save_now(void)
 	}
 	int rs = s_xf_ok ? SETTINGS_SaveSettings() : -1;
 	int rv = s_xf_ok && gStock.have_vfo ? SETTINGS_SaveVfos() : 0;
+	/* Routine autosaves are silent so they never replace explicit confirmations. */
 	if (rs || rv) {
 		/* "SAVE FAIL S1 V0 E5 ST1C": which log failed, the flash driver's reason (extflash.h), status register */
 		static char m[24];
@@ -4538,9 +4827,6 @@ static void save_now(void)
 		*p++ = b[0]; *p++ = b[1]; *p = 0;
 		note(m, COLOR_TX);
 		RADIO_Beep(300, 400);
-	} else {
-		note("SAVED", COLOR_ACCENT);
-		s_note_ms = 1000u;
 	}
 }
 
@@ -4577,7 +4863,7 @@ void APP_Init(void)
 	RF_Init();                  /* .ram2 is not cleared: no stale session at power-on */
 	APPDATA_Init();             /* nor a stale record owner (app/appdata.c) */
 	SERIALGUARD_Reset();        /* no cable session at power-on (app/serialguard.c) */
-#if APP_FM_ENABLE
+#if JL_AUDIO_ENABLE
 	gRadioToneHook = FMRX_Tone2; /* sent tones heard locally on the DAC too (issue 96: the BK4819's monitor gave a pop) */
 	gRadioBeepHook = FMRX_Beep;  /* key beeps on the MCU's DAC, as stock; not the BK4819 (it blipped on the air) */
 #endif
@@ -4622,6 +4908,12 @@ void APP_Init(void)
 	BATTERY_Set(ADC_Read(ADC_CH_BATTERY, 8));
 	RADIO_Init();
 	start_from_stock();
+#ifdef RUST_HOME
+	if (!gStock.have_settings) {
+		gStock.raw[SET_DUAL_WATCH] = 0;
+		s_one = true;
+	}
+#endif
 	{
 		/* "LOAD S1 V1 X1": settings log, VFO log, our extra bytes (channel numbers, volume) found at start-up */
 		static char m[] = "LOAD S0 V0 X0";
@@ -4647,7 +4939,7 @@ void APP_Init(void)
 	 * PROGRAM_Init, which starts the LCD again (its pin check) and so cleared a picture drawn before it. */
 	bool splash_on = s_xf_ok && !CRASH_Safe() && splash();
 	uint32_t splash_t0 = SYSTEM_Ms();    /* held from when it shows */
-#if APP_FM_ENABLE
+#if JL_AUDIO_ENABLE
 	if (!CRASH_Safe())
 		FMRX_BeepPrepare();              /* the beeps' DAC, with everything else ready (behind the picture) */
 #endif
@@ -4713,13 +5005,25 @@ static bool tx_busy_locked(void)
  * with the action chosen in BUTTON MAP. Only on the main screen with the keys unlocked; a press waits EQ_DOUBLE_MS
  * for a second one only when a double-press action is set. While transmitting, = sends 1750 Hz (app_tick). */
 #define EQ_HOLD_MS   500u
-#define EQ_DOUBLE_MS 300u
 
 static void key_action(uint8_t a)
 {
 	switch (a) {
 	case KA_MONITOR: RADIO_Monitor(!RADIO_MonitorOn()); break;
 	case KA_TEMP_SKIP: temp_skip(); break;
+#ifdef RUST_HOME
+	case KA_SMART_SCAN:
+		if (SCAN_Active() && s_smart_scan)
+			SCAN_Stop();
+		else
+			smart_scan_start();
+		break;
+	case KA_BAND_SCAN:
+		app_open(&LOCAL_BAND);
+		if (s_app == &LOCAL_BAND)
+			BAND_StartScan();
+		return;
+#endif
 	case KA_SCAN:
 		if (SCAN_Active())
 			SCAN_Stop();
@@ -5014,7 +5318,7 @@ static void sleep_enter(void)
 	BACKLIGHT_Set(false);
 	s_light_on = false;
 	ST7735S_Sleep(true);
-#if APP_FM_ENABLE
+#if JL_AUDIO_ENABLE
 	FMRX_BeepOff();                      /* no DAC current while asleep (an open FM radio keeps it) */
 #endif
 	if (sleep_rx_free())
@@ -5035,7 +5339,7 @@ static void sleep_wake(void)
 		IO_LedRx(false);
 	IO_LedTx(false);
 	ST7735S_Sleep(false);
-#if APP_FM_ENABLE
+#if JL_AUDIO_ENABLE
 	FMRX_BeepPrepare();                  /* the beeps' DAC again */
 #endif
 	s_redraw = true;                     /* the panel kept its picture, but draw it all again anyway */
@@ -5154,6 +5458,11 @@ static bool ptt_debounced(bool raw, unsigned i)
 	uint8_t step = (uint8_t)(APP_TICK_MS < PTT_READ_MS ? APP_TICK_MS : PTT_READ_MS);
 	uint8_t need = raw && s_cable_used && gAppsUptimeMs - s_cable_ms < 500u ? PTT_CABLE_MS : PTT_STABLE_MS;
 
+#ifdef DITOS_IDLE_MS
+	/* The time before the first contact is unknown. Give it at most one fast sample. */
+	if (raw && !state[i] && !ms[i] && step > APP_TICK_MIN_MS)
+		step = APP_TICK_MIN_MS;
+#endif
 	if (raw && !state[i] && APP_TICK_MS > 2u * PTT_READ_MS) {
 		for (unsigned k = 0; k < 16u && raw; k++) {
 			SYSTEM_DelayUs(500);
@@ -5202,7 +5511,7 @@ static void flat_enter(void)
 	IO_Lamp(false);
 	IO_LedRx(false);
 	IO_LedTx(false);
-#if APP_FM_ENABLE
+#if JL_AUDIO_ENABLE
 	FMRX_BeepOff();
 #endif
 	RADIO_RxSleep();
@@ -5334,18 +5643,24 @@ static void bc_tick(void)
 #endif
 
 /* which app is open; a build without that app: never */
-#define IS_METER (s_app && s_app == MODULES_Find(MOD_METER))
-#define IS_APRS (s_app && s_app == MODULES_Find(MOD_APRS))
-#define IS_SUBGHZ (s_app && s_app == MODULES_Find(MOD_SUBGHZ))
-#define IS_FCOPY (s_app && s_app == MODULES_Find(MOD_FCOPY))
-#define IS_TEXT (s_app && s_app == MODULES_Find(MOD_TEXT))
+#define IS_METER (s_app && s_app_id == MOD_METER)
+#define IS_APRS (s_app && s_app_id == MOD_APRS)
+#define IS_SUBGHZ (s_app && s_app_id == MOD_SUBGHZ)
+#define IS_FCOPY (s_app && s_app_id == MOD_FCOPY)
+#define IS_TEXT (s_app && s_app_id == MOD_TEXT)
 /* people's own (USER_APP_RX): an app with busy(), but for FIND HUB, whose it is another thing */
-#define IS_OWN_RX (s_app && s_app->busy && s_app != MODULES_Find(MOD_FINDHUB))
-#define IS_BTCHIRP (s_app && s_app == MODULES_Find(MOD_BTCHIRP))
+#define IS_OWN_RX (s_app && s_app->busy && s_app_id != MOD_FINDHUB)
+#define IS_BTCHIRP (s_app && s_app_id == MOD_BTCHIRP)
 
 /* an app with the selected side (APP_RF, SIGNAL METER) or the receiver on its own frequency (APRS, SUB-GHZ, FREQ
  * COPY) or the selected side's modem (TEXT): what it hears is its own business, so it is left open */
-static bool hears(void) { return s_app == &APP_UPDATE || IS_RF_APP || IS_METER || IS_APRS || IS_SUBGHZ || IS_FCOPY || IS_TEXT || IS_OWN_RX; }
+static bool hears(void)
+{
+#ifdef RUST_HOME
+	if (s_app == &LOCAL_BAND && BAND_Active()) return true;
+#endif
+	return s_app == &APP_UPDATE || IS_RF_APP || IS_METER || IS_APRS || IS_SUBGHZ || IS_FCOPY || IS_TEXT || IS_OWN_RX;
+}
 
 /* the receiver is free for the duty cycle: no app plays or records with it */
 static bool sleep_rx_free(void)
@@ -5455,7 +5770,7 @@ static bool in_app(void) { return s_app && (s_screen == SCREEN_APP || s_screen =
 
 /* no ticks and keys for the app: it was left for a call, the call is on the other side and the app listens to the
  * receiver itself (APP_RF), or the call is being answered */
-static bool app_frozen(void) { return s_paused || s_ptt_call || (IS_RF_APP && s_peek_held); }
+static bool app_frozen(void) { return s_paused || s_ptt_call || (s_peek_held && IS_RF_APP); }
 
 /* the games and the like: their keys have nothing to do with the sides, so a call on the other one goes on, and so does
  * looking there (in a game keys come faster than DW_ACTIVE_MS: it never got to look) */
@@ -5614,10 +5929,41 @@ static void app_result(AppsResult_t r)
 	}
 }
 
+#ifdef DITOS_IDLE_MS
+/* Only settled, single-channel listening can wait for the next receiver sample.
+ * An app or programming return path never opts in. No hardware reads here. */
+static bool quiet_listening(void)
+{
+	if (s_screen != SCREEN_MAIN && !(s_screen == SCREEN_MENU && s_quick))
+		return false;
+	if (s_fast_keys_ms || !s_ptt_armed || s_ptt_down || s_tail_ms || s_eot || s_tx_swapped ||
+	    s_asleep || s_duty_on || s_off_ticks || s_entry_len || s_tscan || SCAN_Active())
+		return false;
+	if (s_app || s_bg || s_bg_again || s_mode[s_active] || s_mode_run || s_peek ||
+	    !s_one || gStock.raw[SET_DUAL_WATCH] || gStock.raw[0x3A] == 1u ||
+	    !RADIO_Quiet() || cw_shown() || s_dtmf_len)
+		return false;
+	if (gSystemIdle || WIRE_On() || AUDIO_On() || UPD_Busy() || REMSET_Busy())
+		return false;
+#if BT_LE_ENABLE
+	if (BTLE_IsOn())
+		return false;
+#endif
+#if MON_ENABLE
+	if (gPicOn || (s_cable_used && gAppsUptimeMs - s_cable_ms < 200u))
+		return false;
+#endif
+	return true;
+}
+#endif
+
 void APP_Tick(void)
 {
 	KEY_Code_t k;
 	bool ptt;
+#ifdef DITOS_IDLE_MS
+	gAppNextMs = APP_TICK_MIN_MS;
+#endif
 
 	SYSTEM_WatchdogClear();
 	if (RF_SessionActive())
@@ -5637,7 +5983,7 @@ void APP_Tick(void)
 #endif
 #if INPUT_ENABLE
 	/* A guarded RF app that owns both paddle inputs has the accessory to itself. */
-	bool pause_cable = INPUT_Claimed(INPUT_PTT) && s_app && MODULES_RfAllowed(s_app)
+	bool pause_cable = s_app && INPUT_Claimed(INPUT_PTT) && MODULES_RfAllowed(s_app)
 	                   && !UPD_Busy() && !REMSET_Busy();
 #else
 	const bool pause_cable = false;
@@ -5661,7 +6007,7 @@ void APP_Tick(void)
 				s_cable_used = true;
 			}
 			MON_Feed(mb, mn);           /* monitor commands first, then CHIRP sees the same bytes */
-			for (int more = 0; (UPD_Busy() || REMSET_Busy()) && mn > 0 && more < 64; more++) {
+			for (int more = 0; mn > 0 && more < 64 && (UPD_Busy() || REMSET_Busy()); more++) {
 				mn = UART_Receive(mb, sizeof mb, 0);
 				MON_Feed(mb, mn);
 			}
@@ -5860,10 +6206,10 @@ void APP_Tick(void)
 			DW_HoldOther();
 		}
 	}
+	static uint16_t radio_ms;
 	{
 		/* radio.c counts in 10 ms steps (beep length, squelch open / close, tone checks): one step each 10 ms of real
 		 * time, however often this tick runs (Sean, 2026-11-27: at 2 ms ticks the beeps ran 5x long) */
-		static uint16_t radio_ms;
 		radio_ms = (uint16_t)(radio_ms + APP_TICK_MS);
 		while (radio_ms >= 10u) {
 			radio_ms = (uint16_t)(radio_ms - 10u);
@@ -5874,7 +6220,7 @@ void APP_Tick(void)
 	AUDIO_Tick(!s_app && !gAppMode);     /* the wire's sound to the phone on the main screen (app/audiolink.h) */
 	gAppsUptimeMs += APP_TICK_MS;
 	CRASH_Tick(gAppsUptimeMs);
-#if APP_FM_ENABLE
+#if JL_AUDIO_ENABLE
 	FMRX_BeepTick(APP_TICK_MS);          /* keeps the beep's samples coming; the DAC off after 3 s quiet */
 #endif
 	{
@@ -5902,7 +6248,8 @@ void APP_Tick(void)
 	if (s_entry_len && !s_mr && s_entry_len >= (s_entry_dot ? s_entry_dot : 3) + 3 && gAppsUptimeMs - s_entry_t >= 1500u)
 		entry_finish();                  /* "146520" and a pause, as before; more decimals keep it open */
 	heard_tick();
-	dtmf_tick();
+	if (s_dtmf_len || RADIO_State() == RADIO_RX_OPEN)
+		dtmf_tick();
 	cw_tick();
 #if RADIO_ENABLE_TX
 	/* VOX (stock setting 0x3A), not while PTT is held, scanning or in a menu, nor before PTT is armed at start-up */
@@ -5944,11 +6291,12 @@ void APP_Tick(void)
 	bool sq_open = !(s_peek ? s_side[s_active].vfo.squelch : gVfo.squelch) || !s_side[s_active ^ 1u].vfo.squelch;
 	/* shown on the main screen: paused by a key entry, a scan, a signal, the 2 s after one... (battery save looks at both
 	 * sides in turn by itself) */
-		s_dw_runs = gStock.raw[SET_DUAL_WATCH] && !RADIO_OverlayOn() && !(ptt || RADIO_MonitorOn() || s_tscan || SCAN_Active() || s_entry_len || s_mode[s_active]
+	s_dw_runs = gStock.raw[SET_DUAL_WATCH] && !RADIO_OverlayOn() && !(ptt || RADIO_MonitorOn() || s_tscan || SCAN_Active() || s_entry_len || s_mode[s_active]
 	            || RADIO_State() == RADIO_TX || s_tail_ms || s_peek_held || DW_Waiting() || (!s_peek && RADIO_Carrier())
 	            || sq_open || cw_shown() || bc_mode(&gVfo) || bc_mode(&s_side[s_active ^ 1u].vfo));
 	if (!s_duty_on && !RADIO_OverlayOn()) /* not while broadcast FM or the APP_RF overlay owns receive */
-		dw_tick(ptt || RADIO_MonitorOn() || sq_open || s_tscan || SCAN_Active() || s_entry_len || s_mode[s_active]   /* a mode keeps its side */
+		dw_tick(!gStock.raw[SET_DUAL_WATCH] || ptt || RADIO_MonitorOn() || sq_open || s_tscan ||
+		        SCAN_Active() || s_entry_len || s_mode[s_active]   /* a mode keeps its side */
 		        || !(s_screen == SCREEN_MAIN || (s_screen == SCREEN_APP && dw_in_app()))
 		        || RADIO_State() == RADIO_TX || (s_screen == SCREEN_MAIN && cw_shown()) || bc_mode(&gVfo) || bc_mode(&s_side[s_active ^ 1u].vfo));
 	if (RADIO_State() == RADIO_RX_OPEN)
@@ -6085,13 +6433,14 @@ void APP_Tick(void)
 		s_by_signal = false;
 	if (!s_bg && !s_bg_again)
 		find_tick();
-	mode_tick();
+	if (s_mode[s_active] || s_mode_run || s_dw_said || s_mode_why)
+		mode_tick();
 	bg_tick();
 	if (k != KEY_INVALID || ptt)
 		s_call_app = 0;
-	if (!RADIO_OverlayOn())
+	if ((s_app || s_call_ms || s_ptt_call || s_paused || gUiStatus.call[0]) && !RADIO_OverlayOn())
 		call_tick(ptt);
-	if (timer_tick()) {
+	if ((s_timer[1].on || s_timer_end_ms || s_timer_beeps) && timer_tick()) {
 		sleep_wake();
 		light_wake();
 	}
@@ -6100,10 +6449,14 @@ void APP_Tick(void)
 		save_soon();
 	if (s_fm_wait && (s_fm_wait = s_fm_wait > APP_TICK_MS ? (uint16_t)(s_fm_wait - APP_TICK_MS) : 0) == 0)
 		save_soon();                     /* the FM station has settled */
-	save_tick(ptt || s_tx_swapped || s_peek || s_tscan || SCAN_Active() || s_entry_len);
+	if (s_save_due)
+		save_tick(ptt || s_tx_swapped || s_peek || s_tscan || SCAN_Active() || s_entry_len);
 #endif
-	if (s_note_ms)
+	if (s_note_ms) {
 		s_note_ms = s_note_ms > APP_TICK_MS ? s_note_ms - APP_TICK_MS : 0;
+		if (!s_note_ms)
+			s_note_changed = true;
+	}
 	if (s_lamp_mode == 2 && (s_lamp_ms += APP_TICK_MS) >= LAMP_STROBE_MS) {
 		s_lamp_ms = 0;
 		IO_Lamp(!IO_LampIsOn());
@@ -6199,7 +6552,18 @@ void APP_Tick(void)
 		IO_LedRx(s_news_ms % 200u >= 100u || RADIO_State() == RADIO_RX_OPEN);
 	}
 	home_tick(ptt);
-	status_fill();
+	/* Calls have their own live updates. Refresh the shared title bar on input,
+	 * app transitions or a 50 ms tick, including one last refresh after a call. */
+	static uint16_t bar_at;
+	static bool had_call;
+	bool refresh_bar = s_screen != SCREEN_MAIN &&
+	                   (s_redraw || k != KEY_INVALID || ptt || gUiStatus.call[0] || had_call ||
+	                    (uint16_t)(gAppsUptimeMs - bar_at) >= 50u);
+	if (refresh_bar) {
+		status_fill();
+		bar_at = (uint16_t)gAppsUptimeMs;
+		had_call = gUiStatus.call[0] != 0;
+	}
 	if (s_redraw)
 		UI_StatusHide();                   /* the screen draws its bar again, or has none */
 	if (s_screen == SCREEN_APP && s_app && RADIO_Probing() && incoming()) {   /* a call: the receiver goes to it */
@@ -6239,13 +6603,13 @@ void APP_Tick(void)
 			} else
 				app_result(s_app ? s_app->tick(full) : APPS_EXIT);
 		}
-		if (!s_asleep && s_screen == SCREEN_APP)
+		if (refresh_bar && !s_asleep && s_screen == SCREEN_APP)
 			UI_StatusRefresh();
 		return;
 	} else if (s_asleep)
 		;                                  /* the panel is off: nothing drawn */
 	else if (s_screen == SCREEN_MAIN && (!RF_SessionActive() || RF_ServiceDue(RF_SERVICE_DISPLAY))) {
-		if (main_draw_due())
+		if (main_draw_due(k != KEY_INVALID || ptt))
 			draw_main();
 	} else if (s_redraw && s_screen == SCREEN_ABOUT)
 		draw_about();
@@ -6253,9 +6617,17 @@ void APP_Tick(void)
 		draw_help();
 	else if (s_redraw && s_screen != SCREEN_HELP)
 		draw_menu();
-	if (!s_asleep && s_screen != SCREEN_MAIN)
+	if (refresh_bar && !s_asleep)
 		UI_StatusRefresh();
 	s_redraw = false;
+#ifdef DITOS_IDLE_MS
+	if (!raw_a && !raw_b && k == KEY_INVALID && quiet_listening()) {
+		/* Do not skip over the next 10 ms boundary when leaving the fast loop. */
+		unsigned left = 10u - radio_ms;
+		if (left >= APP_TICK_MIN_MS)
+			gAppNextMs = left < DITOS_IDLE_MS ? left : DITOS_IDLE_MS;
+	}
+#endif
 }
 
 #if MON_ENABLE
@@ -6750,6 +7122,8 @@ void APP_MonState(char *out, unsigned max)
 	o = APPS_PutInt(o, s_ch);
 	for (q = " up_ms "; *q; ) *o++ = *q++;
 	o = APPS_PutInt(o, (int)gAppsUptimeMs);
+	for (q = " cpu "; *q; ) *o++ = *q++;
+	o = APPS_PutInt(o, gCpuLoad);
 	for (q = " tick "; *q; ) *o++ = *q++;
 	o = APPS_PutInt(o, gAppTickMs);
 	*o = 0;

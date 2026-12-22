@@ -36,6 +36,7 @@
  */
 #include <stdbool.h>
 #include "app/program.h"
+#include "app/app.h"
 #include "app/io.h"
 #include "app/monitor.h"
 #include "app/rf.h"
@@ -783,9 +784,16 @@ int PROGRAM_PollBytes(const uint8_t *b, int got)
 {
 	if (s_off || s_cable == CABLE_PAUSED)
 		return PROGRAM_IDLE;
-	SERIALGUARD_Feed(b, (unsigned)got, SYSTEM_Ms());   /* cable, or noise on an unplugged plug (app/serialguard.c) */
+	if (got > 0)
+		SERIALGUARD_Feed(b, (unsigned)got, SYSTEM_Ms());   /* cable or plug noise */
 #ifndef PROGRAM_HOST_TEST
-	if (++s_check_ms >= 200u) {          /* every 200 polls: has something else broken the flash since start-up? */
+	/* Keep the flash health check near its original 200 fast ticks even at a slower idle cadence. */
+#ifdef DITOS_IDLE_MS
+	s_check_ms += APP_TICK_MS;
+#else
+	s_check_ms += APP_TICK_MIN_MS;
+#endif
+	if (s_check_ms >= 200u * APP_TICK_MIN_MS) {
 		s_check_ms = 0;
 		if (!xf_ok()) {
 			find_clash();
@@ -798,6 +806,8 @@ int PROGRAM_PollBytes(const uint8_t *b, int got)
 		}
 	}
 #endif
+	if (got <= 0)
+		return PROGRAM_IDLE;             /* keep the periodic flash check above, even on a quiet cable */
 	if (hello(s_window, b, got))
 		return start(LINK_UART);
 	SERIAL_Feed(b, (uint16_t)got);     /* not programming's: the open app's session, if it has one (app/serial.c) */

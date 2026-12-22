@@ -98,28 +98,51 @@ static void line(int row, const char *s, uint16_t color)
 	UI_PrintPadded(s, 2, (uint8_t)(16 + 11 * row), color, COLOR_BG, 21);
 }
 
-static void running(void)
+/* The module shares RAM with other apps. Repaint every row on entry and page changes. */
+static bool changed(bool full, unsigned row, uint16_t value)
+{
+	static uint16_t shown[8];
+	if (!full && shown[row] == value)
+		return false;
+	shown[row] = value;
+	return true;
+}
+
+static void running(bool full)
 {
 	char b[24], *o;
-	int r = 0;
-
 	uint32_t v[TASKS_MEM_N];
+	RadioState_t radio = RADIO_State();
+	bool scan = SCAN_Active();
+	unsigned bt = BT_IsConnected() ? 2u : BT_IsAvailable() ? 1u : 0u;
 
 	TASKS_Mem(v);
-	o = APPS_PutInt(put(b, "CPU       "), (int)v[5]);
-	put(o, "%");
-	line(r++, b, COLOR_TEXT);
-	o = put(b, "TICK      ");
-	o = APPS_PutInt(o, gAppTickMs);
-	put(o, " MS");
-	line(r++, b, COLOR_TEXT);
-	line(r++, RADIO_State() == RADIO_TX ? "RADIO     TRANSMIT" : RADIO_State() == RADIO_RX_OPEN ? "RADIO     RECEIVING" : "RADIO     LISTENING", COLOR_TEXT);
-	line(r++, v[6] & 1u ? "DUAL WATCH ON" : "DUAL WATCH OFF", v[6] & 1u ? COLOR_INFO : COLOR_DIM);
-	line(r++, SCAN_Active() ? "SCAN      ON" : "SCAN      OFF", SCAN_Active() ? COLOR_INFO : COLOR_DIM);
-	if (v[6] & 8u)
-		line(r++, v[6] & 4u ? "FM RADIO  ON" : "FM RADIO  OFF", v[6] & 4u ? COLOR_INFO : COLOR_DIM);
-	line(r++, BT_IsConnected() ? "BLUETOOTH CONNECTED" : BT_IsAvailable() ? "BLUETOOTH READY" : "BLUETOOTH OFF", BT_IsConnected() ? COLOR_INFO : COLOR_DIM);
-	line(r++, v[6] & 2u ? "VOX       ON" : "VOX       OFF", v[6] & 2u ? COLOR_INFO : COLOR_DIM);
+	if (changed(full, 0, v[5])) {
+		o = APPS_PutInt(put(b, "CPU       "), (int)v[5]);
+		put(o, "%");
+		line(0, b, COLOR_TEXT);
+	}
+	if (changed(full, 1, gAppTickMs)) {
+		o = APPS_PutInt(put(b, "TICK      "), gAppTickMs);
+		put(o, " MS");
+		line(1, b, COLOR_TEXT);
+	}
+	if (changed(full, 2, radio))
+		line(2, radio == RADIO_TX ? "RADIO     TRANSMIT" : radio == RADIO_RX_OPEN ? "RADIO     RECEIVING" : "RADIO     LISTENING", COLOR_TEXT);
+	if (changed(full, 3, v[6] & 1u))
+		line(3, v[6] & 1u ? "DUAL WATCH ON" : "DUAL WATCH OFF", v[6] & 1u ? COLOR_INFO : COLOR_DIM);
+	if (changed(full, 4, scan))
+		line(4, scan ? "SCAN      ON" : "SCAN      OFF", scan ? COLOR_INFO : COLOR_DIM);
+	unsigned r = 5;
+	if (v[6] & 8u) {
+		if (changed(full, r, v[6] & 4u))
+			line(r, v[6] & 4u ? "FM RADIO  ON" : "FM RADIO  OFF", v[6] & 4u ? COLOR_INFO : COLOR_DIM);
+		r++;
+	}
+	if (changed(full, r, bt))
+		line(r, bt == 2 ? "BLUETOOTH CONNECTED" : bt ? "BLUETOOTH READY" : "BLUETOOTH OFF", bt == 2 ? COLOR_INFO : COLOR_DIM);
+	if (changed(full, r + 1, v[6] & 2u))
+		line(r + 1, v[6] & 2u ? "VOX       ON" : "VOX       OFF", v[6] & 2u ? COLOR_INFO : COLOR_DIM);
 }
 
 static char *ver(char *o, const ModRow_t *h)   /* "1.0"; nothing for an app from before there were versions */
@@ -185,7 +208,7 @@ static void draw(bool full)
 		else
 			UI_PrintPadded("EXT FLASH MISSING", 2, 98, COLOR_WARN, COLOR_BG, 21);
 	} else if (s_page == 2)
-		running();
+		running(full);
 	else
 		apps();
 }

@@ -19,7 +19,7 @@ import radiomon  # noqa: E402
 KEYS = '0-9, *, #, MENU, UP, DOWN, EXIT, VM, AB, LAMP, EQ'
 
 TOOLS = [
-    ('radio_state', 'Screen, open app, frequency, RX/TX, RSSI, carrier, channel, uptime.', {}, lambda a: 'state'),
+    ('radio_state', 'Screen, open app, frequency, RX/TX, RSSI, carrier, channel, uptime, CPU load and tick duration.', {}, lambda a: 'state'),
     ('radio_screen', 'The text on the radio LCD now (rows labelled by pixel row in hex).', {}, lambda a: 'screen'),
     ('radio_key', 'Press a key as if a finger held it for ms (default 120; 800 = the held action). Keys: ' + KEYS,
      {'key': {'type': 'string'}, 'ms': {'type': 'integer'}},

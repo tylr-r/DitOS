@@ -8,7 +8,7 @@
  * Replies are lines starting with '@', ending with "@ok" or "@err ...". Unasked messages start with '#'.
  *
  *   !ping                     @pong <build>
- *   !state                    screen, app, frequency, receiver state, RSSI, squelch, uptime
+ *   !state                    screen, app, frequency, receiver state, RSSI, squelch, uptime, cpu (% of last second in APP_Tick), tick (ms)
  *   !screen                   the text on the LCD as drawn (a shadow of every character drawn, rows of 4 px)
  *   !pic [1]                  the picture: the palette and the tiles changed since the last one (app/monpic.h), a
  *                             few a reply; 1 = all of them. @more: there are more. Kept while asked for (5 s)

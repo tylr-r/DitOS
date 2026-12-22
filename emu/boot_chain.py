@@ -12,6 +12,7 @@ the emulator lacks, are Python here: the same calls, on a raw flash image with t
 128x128 screen as RGB565 hex, or same when nothing changed since the last LCD. emu/ui_sim.py shows it in a browser with a keypad.
 """
 import argparse
+import json
 import os
 import struct
 import sys
@@ -50,6 +51,8 @@ def main():
     ap.add_argument('--calib', action='store_true', help='with --serve: a made-up transmit calibration, so that it transmits')
     ap.add_argument('--ptt-no-pulls', action='store_true', help='model lost paddle pull-ups at startup and trace CW sidetone')
     ap.add_argument('--texts', action='store_true', help='with --serve: what is printed, and the power-hold latch (PB10), as event lines')
+    ap.add_argument('--demo-band', action='store_true', help='synthetic background for the local signal tools')
+    ap.add_argument('--ui-state', action='store_true', help='emit browser simulator status with LCD frames')
     ap.add_argument('--lcd', action='store_true', help='with --serve: the display is drawn, and LCD prints the screen')
     ap.add_argument('--tones', action='store_true', help='with --serve: the BK4819 tone registers (0x30, 0x70-0x72) and the DAC sidetone (FMRX_Tone2, answered as played) as event lines')
     ap.add_argument('--pins', action='store_true', help='with --serve: changes of the lamp/backlight/LED pins and the P33 red LED, as event lines')
@@ -201,8 +204,13 @@ def main():
                 m.observe[s[n]] = lambda c: ret(c.R[0])
     clock = [0]                                  # every look at the clock: a millisecond later
 
+    signal_until, signal_duration = [0], [0]
+    signal_kind = ['voice']
+
     def ms(c):
         clock[0] += 1
+        if signal_until[0] and clock[0] >= signal_until[0]:
+            signal[0] = signal_until[0] = 0
         ret(clock[0])
     m.observe[sysm['SYSTEM_Ms']] = ms
     if 'SYSTEM_WaitUntil' in sysm:
@@ -266,6 +274,47 @@ def main():
                     ext[c.R[0] + k] &= v
             ret(0)
 
+        def ui_status():
+            # Observe the running firmware without sending monitor commands or changing its state.
+            def number(name, size=1):
+                return int.from_bytes(bus.read(sysm[name], size), 'little') if name in sysm else 0
+
+            # Read the prototype's small ScanTrack table (rust/learning.h).
+            tracks = []
+            sweeping = number('band_state')
+            marks = [v for v in struct.unpack('<8I', bus.read(sysm['band_marks'], 32)) if v] if sweeping else []
+            band = dict(mode=sweeping, edit=number('band_edit'), lo=number('band_lo', 4),
+                        hi=number('band_hi', 4), cursor=number('band_cursor', 4),
+                        zoom=number('zoom'), marks=marks, listening=bool(number('s_listen')))
+            if 's_tracks' in sysm and (sweeping or (number('s_scan_active') and number('s_smart_scan'))):
+                now = number('gAppsUptimeMs', 4)
+                records = bus.read(sysm['s_tracks'], 12 * 20)
+                for freq, seen, end, ch, carry, calls, blips, sound, steady in struct.iter_unpack('<IIIhHBBBB', records):
+                    if not freq:
+                        continue
+                    age = (now - end) & 0xffffffff
+                    silence = (now - seen) & 0xffffffff
+                    tracks.append(dict(channel=ch + 1, freq=freq,
+                                       cooldown=max(0, 60000 - silence) if sound == 3 else 0,
+                                       varied=sound == 1, steady=steady,
+                                       blips=blips if silence <= 10000 else 0,
+                                       reply=max(0, 12000 - age) if calls else 0,
+                                       weight=max(1, calls >> (age // 180000)) if calls and age < 900000 else 0))
+
+            return dict(band=band, tracks=tracks, quick=number('s_quick'), instruments='LOCAL_BAND' in sysm,
+                        noteMs=number('s_note_ms', 4) if 's_note_ms' in sysm else None,
+                        scanning=bool(number('s_scan_active')), holding=bool(number('s_scan_hold')),
+                        smart=bool(number('s_smart_scan')), turns=number('s_priority_turn', 4),
+                        frozen=bool(number('frozen')), demoBand=a.demo_band,
+                        monitor='APP_MonKey' in sysm, keysDone=number('s_mon_r'),
+                        busy=number('s_mon_w') != number('s_mon_r') or bool(number('s_mon_gap', 2)),
+                        screen=number('s_screen'), side=number('s_active'), entry=number('s_entry_len'),
+                        function=number('s_fkey'), freq=number('gVfo', 4), lamp=number('s_lamp_mode'),
+                        memory=bool(number('s_mr')), channel=(number('s_ch', 4) + 1) & 0xffffffff if number('s_mr') else 0,
+                        historyKey=number('s_key_act') == 25, signal=signal[0], kind=signal_kind[0],
+                        duration=signal_duration[0], remaining=max(0, signal_until[0] - clock[0]), trx=number('s_trx_ms', 4),
+                        ptt=bool(number('s_ptt_down')))
+
         def serve_line():
             print('.', flush=True)           # nothing left: the next line
             line = sys.stdin.readline()
@@ -289,7 +338,11 @@ def main():
                 sw[0] = int(line[7:])
                 line = ''
             if line.startswith('RX '):       # RX 1: a strong signal at the BK4819, RX 0: none, RX f: on f (10 Hz) only
-                signal[0] = int(line[3:])
+                parts = line.split()
+                signal_kind[0] = 'static' if parts[3:4] == ['static'] else 'voice'
+                signal[0] = int(parts[1])
+                signal_duration[0] = int(parts[2]) if len(parts) > 2 and signal[0] else 0
+                signal_until[0] = clock[0] + signal_duration[0] if signal_duration[0] else 0
                 line = ''
             if line.startswith('BATT '):     # BATT 694: the battery's ADC result, 10.875 mV a step. BATT 540 3000 600: 540 for 3000 looks, then 600
                 batt = [int(x) for x in line[5:].split()] + [0, 0]
@@ -305,6 +358,8 @@ def main():
                 dtmf[:] = ['0123456789ABCD*#'.index(x) for x in line[5:].strip()]
                 line = ''
             if line.startswith('LCD'):        # LCD: #lcd, SYSTEM_Ms's count, and 128x128 RGB565 hex, or same
+                if a.ui_state:
+                    print('#ui ' + json.dumps(ui_status()), flush=True)
                 lcd = m.lcd
                 px = b''.join(struct.pack('>128H', *lcd.ram[y][32:160]) for y in range(128))
                 print('#lcd %d %s' % (clock[0], 'same' if px == lcd_last[0] else px.hex()), flush=True)
@@ -430,14 +485,39 @@ def main():
         def fsk_there():
             return fsk and bk.get(0x59, 0) & 0x1000 and bk.get(0x3F, 0) & 0x1000
 
+        def demo_level(f, heard):
+            # Deterministic, time-varying RF fixture. Neighboring stations appear
+            # only on the spectrum display and never trigger a scan or call.
+            t = clock[0] // 130
+            level = 56 + ((f // 50 * 31 + t * 13) ^ (f // 130 + t)) % 18
+            if 's_quick' in sysm and bus.read(sysm['s_quick'], 1)[0] == 3:
+                tuned = int.from_bytes(bus.read(sysm['gVfo'], 4), 'little')
+                for offset, power in ((-15000, 120), (-3750, 88), (7500, 170), (18750, 135)):
+                    peak = power + (t * 7 + offset) % 24 - abs(f - tuned - offset) // 27
+                    level = max(level, peak)
+            return max(level, 155 + (t * 17 % 42)) if heard else level
+
         def bk_read(c):
             if c.R[0] == 0x0C and (fsk_there() or bk.get(0x59, 0) & 0x800):
                 return ret(1 | (2 if bk.get(0x30, 0) and signal[0] in (1, bk.get(0x38, 0) | bk.get(0x39, 0) << 16) else 0))   # the squelch's bit beside the interrupt's, as the chip has it
             if c.R[0] == 0x0C and dtmf and signal[0] == 1:
                 return ret(3)
+            if a.demo_band and c.R[0] in (0x65, 0x6F):
+                # Same RF strength and squelch for both fixtures. Only simulated
+                # AF envelope and receiver noise differ. Firmware gets no label.
+                f = bk.get(0x38, 0) | bk.get(0x39, 0) << 16
+                if not bk.get(0x30, 0) or signal[0] not in (1, f):
+                    return ret(0)
+                n = clock[0] // 50
+                if signal_kind[0] == 'static':
+                    return ret(38 + n % 2 if c.R[0] == 0x65 else 35 + n % 4)
+                envelope = (18, 28, 42, 39, 30, 34, 46, 35, 22, 18)
+                return ret(8 + n % 5 if c.R[0] == 0x65 else envelope[n // 2 % len(envelope)])
             if c.R[0] in (0x0C, 0x67):
                 f = bk.get(0x38, 0) | bk.get(0x39, 0) << 16
                 heard = bk.get(0x30, 0) and signal[0] in (1, f)
+                if a.demo_band and c.R[0] == 0x67:
+                    return ret(demo_level(f, heard))
                 return ret({0x0C: 2, 0x67: 180}[c.R[0]] if heard else {0x0C: 0, 0x67: 60}[c.R[0]])
             if c.R[0] == 0x5F and fsk:
                 b, n = fsk

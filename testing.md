@@ -4,6 +4,19 @@ What is written but nobody has tried on a radio yet, as of 2026-11-30. Tick a bo
 
 Transmit tests: into a dummy load or on a band you may use, lowest power.
 
+## Local Rust prototype, hardware checks pending
+
+- [ ] On rust05, compare USB CPU and tick readings on quiet Home, Quick Menu, Smart Scan and Task Manager. Check that the RUNNING page updates changed rows and repaints on reentry.
+- [ ] On single-channel Home, verify key input and the start and end of reception appear immediately. Repeat with dual watch enabled.
+
+- [ ] Verify Quick Menu navigation, the 60-second menu timeout and return to All Settings.
+- [ ] Compare Smart Scan with sequential scanning using known activity, a zone and a temporary skip.
+- [ ] Smart Scan noise filter. Check three brief openings, a clean carrier, sustained static and 30 seconds of weak and strong speech in TIME and CARRIER modes, 60-second recovery and immediate recovery with 1.
+- [ ] On each receiver revision check that 0x6F varies with received FM audio. Compare 0x65 with 0x4F during speech and static. Verify unavailable readings leave the channel eligible.
+- [ ] Compare two active channels with different call counts. Verify the 12-second reply window, ordinary scan coverage, expiry and clearing Activity.
+- [ ] Spectrum Scan. Confirm the selected limits, including a final partial step. Check a false peak stays muted, an FM and an airband signal play, the sweep resumes after silence and the last eight distinct signals stay marked. Try skip, restore, hold and Exit during reception.
+- [ ] Check spectrum peak position, sweep speed and receiver recovery after Exit. Compare the signal graph with known input levels. Check key response while drawing.
+
 ## 1. First: the new start-up (do this before anything else)
 
 For a radio that has not run an image in parts (core, system, apps) before. It runs on one radio. **If the core doesn't start, the cable update may not work either and the only way back is the case-open rescue.** Have the rescue wires and a full backup ready. This build needs one full flash; after that updates go in parts.

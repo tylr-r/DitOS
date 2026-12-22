@@ -9,6 +9,9 @@
 extern uint16_t gAppTickMs;
 #define APP_TICK_MS     gAppTickMs
 #define APP_TICK_MIN_MS 2u
+#ifdef DITOS_IDLE_MS
+extern uint8_t gAppNextMs; /* interval requested by APP_Tick, independent of measured gAppTickMs */
+#endif
 
 void APP_Init(void);
 void APP_Tick(void); /* call every APP_TICK_MS */

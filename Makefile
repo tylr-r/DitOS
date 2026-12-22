@@ -35,7 +35,7 @@ CORE_SRC := src/core/core.c src/patch/patch.c src/update/update.c src/update/upd
 CORE_ASM := src/core/start.S src/update/handover.S
 # FM: our files, then JieLi's libraries at link time (link-time optimised: they are LLVM bitcode) and the
 # compiler's helper library for their 64-bit and float arithmetic
-ifeq ($(ENABLE_APP_FM),1)
+ifneq ($(JL_AUDIO),)
 LIBS := --start-group build/sdk/cpu.a build/sdk/media.a $(if $(filter 1,$(ENABLE_BT_LE)),build/sdk/btctrler.a,) --end-group \
         $(wildcard $(if $(TOOLCHAIN),$(TOOLCHAIN)/../lib/clang/*/lib/pi32v2/libclang_rt.builtins.a,))
 else
@@ -139,10 +139,12 @@ $(BUILD)/core/core.elf: $(CORE_OBJ) src/core/core.ld
 $(BUILD)/core/core.bin: $(BUILD)/core/core.elf
 	$(OBJCOPY) -O binary $< $@
 
+# Alternate builds can override the linker arguments for a single module.
+MOD_LINK_ARGS = $(MOD_ARGS)
 # the modules: an undefined symbol here is something missing in src/module/modules.def
 $(BUILD)/mod/%.elf: src/module/module.ld src/module/api.ld src/module/modules.mk
 	@mkdir -p $(dir $@)
-	$(LD) -T src/module/module.ld --gc-sections $(MOD_ARGS) $(filter %.o,$^) $(BUILTINS) -o $@
+	$(LD) -T src/module/module.ld --gc-sections $(MOD_LINK_ARGS) $(filter %.o,$^) $(BUILTINS) -o $@
 
 $(BUILD)/mod/%.bin: $(BUILD)/mod/%.elf
 	$(OBJCOPY) -O binary $< $@

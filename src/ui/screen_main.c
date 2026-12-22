@@ -405,20 +405,35 @@ static uint8_t mic_x(const char *text)
 	return (uint8_t)(6u * n + (LCD_WIDTH - 6u * n - MIC_SEGS * 3u) / 2u);
 }
 
-static void draw_mic(int8_t lit, uint8_t x0)
+static void draw_mic(int8_t lit, uint8_t x0, uint8_t y)
 {
 	for (int i = 0; i < MIC_SEGS; i++) {
 		uint16_t c = i >= lit ? COLOR_FAINT : i * 6 >= MIC_SEGS * 5 ? COLOR_TX : i * 3 >= MIC_SEGS * 2 ? COLOR_WARN : COLOR_RX;
-		ST7735S_FillRect((uint8_t)(x0 + 3 * i), BOTTOM_Y + 2, 2, 7, c);
+		ST7735S_FillRect((uint8_t)(x0 + 3 * i), y, 2, 7, c);
 	}
 }
 
 /* ------------------------------------------------------------------------------------------- whole screen */
+#ifdef RUST_HOME
+#include "home.h"
+#endif
+
 void UI_MainDraw(const UiMain_t *v, bool full)
 {
+#ifdef RUST_HOME
+	if (home_visible(v) != home_visible(&s_shown))
+		full = true;
+#endif
 	/* the one side shown has changed, or the layout has: everything again */
 	if (v->single != s_shown.single || (v->single && v->active != s_shown.active))
 		full = true;
+#ifdef RUST_HOME
+	if (home_visible(v)) {
+		home_draw(v, full);
+		s_shown = *v;
+		return;
+	}
+#endif
 	if (full)
 		ST7735S_FillRect(0, 0, LCD_WIDTH, LCD_HEIGHT, COLOR_BG);
 	draw_status(v, full);
@@ -434,7 +449,7 @@ void UI_MainDraw(const UiMain_t *v, bool full)
 	if (text)
 		UI_PrintPadded(v->bottom, 0, BOTTOM_Y + 2, v->bottom_color, COLOR_BG, 21);
 	if (v->mic && (text || v->mic != s_shown.mic))
-		draw_mic((int8_t)(v->mic - 1), mic_x(v->bottom));
+		draw_mic((int8_t)(v->mic - 1), mic_x(v->bottom), BOTTOM_Y + 2);
 	else if (!v->mic && s_shown.mic && !text)
 		ST7735S_FillRect(mic_x(s_shown.bottom), BOTTOM_Y + 2, MIC_SEGS * 3, 7, COLOR_BG);
 	s_shown = *v;

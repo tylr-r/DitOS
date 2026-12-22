@@ -39,6 +39,6 @@ MODULE_SRC += src/app/taskman.c
 ifneq ($(ENABLE_APP_TASKS),0)
 MODULE_LIST += taskman
 endif
-$(BUILD)/mod/taskman.elf: MOD_ARGS := --defsym=APP_DEF=APP_TASKS --defsym=APP_AT=0x01E66000 --defsym=APP_UNITS=2 --defsym=APP_RAM=0x0002A900 --defsym=APP_RAM_LEN=1536 --defsym=APP_ID=40 --defsym=APP_FLAGS=6 --defsym=APP_VER=0x0100
+$(BUILD)/mod/taskman.elf: MOD_ARGS := --defsym=APP_DEF=APP_TASKS --defsym=APP_AT=0x01E66000 --defsym=APP_UNITS=2 --defsym=APP_RAM=0x0002A900 --defsym=APP_RAM_LEN=1536 --defsym=APP_ID=40 --defsym=APP_FLAGS=6 --defsym=APP_VER=0x0101
 $(BUILD)/mod/taskman.elf: $(BUILD)/src/app/taskman.o
 MOD_OBJ_taskman := $(BUILD)/src/app/taskman.o

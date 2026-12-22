@@ -807,6 +807,13 @@ int main(int argc, char **argv)
 					if (change == 12) strcpy(b->label, "ABCDEFGHIJKL");
 					UI_MainDraw(&n, true); UI_MainDraw(&next, false); memcpy(keep, fb, sizeof fb);
 					UI_MainDraw(&next, true);
+#ifdef RUST_HOME
+					if (single && change == 2) {
+						/* Last memory, even in a 999-channel list, lands on the right edge. */
+						if (fb[77][115] != RGB565(255,152,79) || fb[77][120] != RGB565(255,152,79))
+							bad++;
+					} else
+#endif
 					if (change == 2) { /* verify the rendered digits, not just incremental/full agreement */
 						unsigned cy = single ? 92 : 52 + active * 51;
 						UI_PrintString("999/999", 84, cy, COLOR_INFO, COLOR_BG, 1);

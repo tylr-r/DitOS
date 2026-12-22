@@ -58,6 +58,7 @@ enum BK4819_REGISTER_t {
 	BK4819_REG_68 = 0x68, /* CTCSS scan result */
 	BK4819_REG_69 = 0x69, /* CDCSS scan result, high */
 	BK4819_REG_6A = 0x6A, /* CDCSS scan result, low */
+	BK4819_REG_6F = 0x6F, /* AF TX/RX input amplitude, low seven bits (BK4819 v3) */
 	BK4819_REG_70 = 0x70, /* tone 1/2 enables */
 	BK4819_REG_71 = 0x71, /* tone 1 frequency */
 	BK4819_REG_72 = 0x72, /* tone 2 frequency */

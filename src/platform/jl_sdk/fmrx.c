@@ -1084,6 +1084,8 @@ static bool s_beep;                      /* the DAC is open for key beeps only (
 
 bool FMRX_Open(uint32_t khz, uint32_t mode)
 {
+	if (!APP_FM_ENABLE && mode != FMRX_DAC)
+		return false;                    /* keep the module entry point, refuse receiver requests */
 	if (s_open && s_beep && mode != FMRX_DAC)
 		FMRX_Close();                    /* the FM radio takes the DAC from the beeps */
 	if (s_open)
@@ -1099,8 +1101,10 @@ bool FMRX_Open(uint32_t khz, uint32_t mode)
 	s_st.sys_div = REG32(0x001E0008u);
 	s_st.clk_con0 = REG32(0x001E000Cu);
 	FMGLUE_HeapReset();
+#if APP_FM_ENABLE
 	for (unsigned i = 0; i < sizeof fm_adc_dat; i++)
 		fm_adc_dat[i] = 0;
+#endif
 	if (!bt_on())                        /* Bluetooth (bt_le.c) keeps its interrupts while key beeps open and close */
 		IRQ_Init();
 	IRQ_SetVector(0, exc0);              /* the core's exceptions go through the same table (JieLi's hwi.h) */
@@ -1202,7 +1206,7 @@ void FMRX_Close(void)
 		return;
 	s_open = false;
 	crumb(100);
-	if (s_mode & FMRX_RX)
+	if (APP_FM_ENABLE && (s_mode & FMRX_RX))
 		fm_inside_off();
 	IRQ_GlobalOff();
 	if (!bt_on())                        /* Bluetooth (bt_le.c) keeps its interrupts while key beeps open and close */
@@ -1439,7 +1443,7 @@ void FMRX_ToneFill(void)
 
 bool FMRX_Tune(uint32_t khz)
 {
-	if (!s_open || !(s_mode & FMRX_RX) || khz < FMRX_MIN_KHZ || khz > FMRX_MAX_KHZ)
+	if (!APP_FM_ENABLE || !s_open || !(s_mode & FMRX_RX) || khz < FMRX_MIN_KHZ || khz > FMRX_MAX_KHZ)
 		return false;
 	bool found = fm_inside_freq_set(khz) != 0;
 
@@ -1447,8 +1451,8 @@ bool FMRX_Tune(uint32_t khz)
 	return found;
 }
 
-int FMRX_Rssi(void) { return s_open && (s_mode & FMRX_RX) ? fm_inside_rssi_read() : 0; }
-bool FMRX_Stereo(void) { return s_open && (s_mode & FMRX_RX) && fm_inside_st_read() != 0; }
+int FMRX_Rssi(void) { return APP_FM_ENABLE && s_open && (s_mode & FMRX_RX) ? fm_inside_rssi_read() : 0; }
+bool FMRX_Stereo(void) { return APP_FM_ENABLE && s_open && (s_mode & FMRX_RX) && fm_inside_st_read() != 0; }
 void FMRX_SetVolume(uint8_t v) { s_vol = v > 15 ? 15 : v; }
 
 void FMRX_Stats(FmrxStats_t *s)
@@ -1458,7 +1462,7 @@ void FMRX_Stats(FmrxStats_t *s)
 	s->asserts = gFmAsserts + gFmResets;
 	s->adc_calls = gFmAdcCalls;
 	s->adc_timeouts = gFmAdcTimeouts;
-	if (s_open && (s_mode & FMRX_RX)) {
+	if (APP_FM_ENABLE && s_open && (s_mode & FMRX_RX)) {
 		uint32_t sum = s_per_sum, n = s_per_n, t;
 		s_per_sum = s_per_n = 0;
 		s->irq_hz = sum ? (uint32_t)(24000000ull * n / sum) : 0;

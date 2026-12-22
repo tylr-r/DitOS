@@ -98,5 +98,8 @@ FW_SRC += src/platform/jl_sdk/fmtx.c
 endif
 # FM: our FM files only with ENABLE_APP_FM
 ifeq ($(ENABLE_APP_FM),0)
-FW_SRC := $(filter-out src/app/fmradio.c src/app/fmdiag.c src/app/bcast.c src/platform/jl_sdk/fmrx.c src/platform/jl_sdk/fm_glue.c src/radio/rds.c,$(FW_SRC))
+FW_SRC := $(filter-out src/app/fmradio.c src/app/fmdiag.c src/app/bcast.c src/radio/rds.c,$(FW_SRC))
+ifeq ($(JL_AUDIO),)
+FW_SRC := $(filter-out src/platform/jl_sdk/fmrx.c src/platform/jl_sdk/fm_glue.c,$(FW_SRC))
+endif
 endif

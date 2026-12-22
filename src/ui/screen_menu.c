@@ -96,7 +96,7 @@ void UI_MenuDraw(const UiMenu_t *m, bool full)
 			if (m->top + r >= m->count)
 				continue;                  /* past the last item: only its background, so the rows of a longer page before it are cleared */
 			if (m->num[r])
-				UI_PrintString(UI_FormatDec(n, m->num[r], 2), 3, y,
+				UI_PrintString(UI_FormatDec(n, m->num[r], 2), 6, y,
 				               sel ? COLOR_TEXT : m->hidden[r] ? COLOR_WARN : COLOR_DIM, bg, 1);
 			UI_PrintString(m->name[r] ? m->name[r] : "", m->num[r] ? 22 : 6, y, COLOR_TEXT, bg, 1);   /* no number: from the left */
 			if (m->right[r])
@@ -109,7 +109,8 @@ void UI_MenuDraw(const UiMenu_t *m, bool full)
 	if (value_again) {
 		unsigned len = text_len(value);
 		uint16_t fg = m->warn ? COLOR_TX : m->edit ? COLOR_RX : COLOR_WARN;
-		uint8_t up = *note ? 5 : 0;
+		/* Leave four rows clear below the hint on recessed displays. */
+		uint8_t up = *note ? 7 : 0;
 
 		ST7735S_FillRect(0, (uint8_t)MENU_VALUE_Y, 128, MENU_VALUE_H, COLOR_BG);   /* everything below the rule */
 		if (len <= 10) {
@@ -125,7 +126,7 @@ void UI_MenuDraw(const UiMenu_t *m, bool full)
 		}
 		if (up) {
 			len = text_len(note);
-			UI_PrintString(note, (uint8_t)(len < 21 ? (128 - 6 * len) / 2 : 0), 119, COLOR_DIM, COLOR_BG, 1);
+			UI_PrintString(note, (uint8_t)(len < 21 ? (128 - 6 * len) / 2 : 0), 116, COLOR_DIM, COLOR_BG, 1);
 		}
 	}
 

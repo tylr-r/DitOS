@@ -58,6 +58,11 @@ typedef struct {
 	char     bottom[22];
 	uint16_t bottom_color;
 	uint16_t scan_pos, scan_total;
+#ifdef RUST_HOME
+	uint32_t home_tx;       /* 10 Hz units, 0 for simplex */
+	uint32_t home_from_khz, home_to_khz; /* frequency sweep bounds, both zero in memory mode */
+	uint8_t home_tones;     /* bit 0 receive, bit 1 transmit */
+#endif
 } UiMain_t;
 
 /* Draw what differs from the last call; full = everything (after another screen was shown). */

@@ -1,9 +1,7 @@
 /* Open-UV5R-Mini: the radio core. See radio/radio.h. */
 #include "radio/ax25.h"
 #include "radio/radio.h"
-#if APP_FM_ENABLE
 #include "platform/jl_sdk/fmrx.h"
-#endif
 #include "store/calib.h"
 #include "radio/tones.h"
 #include "radio/txlock.h"
@@ -94,10 +92,12 @@ static void front_end(Band_t band, bool tx)
 	}
 }
 
-bool RADIO_IsAm(void)
+bool RADIO_ProbeAm(uint32_t f)
 {
-	return gVfo.mod == MOD_AM || (gVfo.mod == MOD_AUTO && band_of(gVfo.freq) == BAND_AIR);
+	return gVfo.mod == MOD_AM || (gVfo.mod == MOD_AUTO && band_of(f) == BAND_AIR);
 }
+
+bool RADIO_IsAm(void) { return RADIO_ProbeAm(gVfo.freq); }
 
 /* ------------------------------------------------------------------------------------------- sub-audio */
 static void css_set(uint16_t tone)
@@ -432,7 +432,7 @@ void RADIO_ProbeListen(uint32_t f)
 		}
 		return;
 	}
-	am = gVfo.mod == MOD_AM || (gVfo.mod == MOD_AUTO && band_of(f) == BAND_AIR);
+	am = RADIO_ProbeAm(f);
 	s_probe_band = band_of(f);
 	front_end(s_probe_band, false);
 	BK4819_SetFrequency(f);
@@ -441,8 +441,15 @@ void RADIO_ProbeListen(uint32_t f)
 	BK4819_CssOff();
 	BK4819_RxOn();
 	s_rx_asleep = false;
+	RADIO_ProbeUnmute(f);
+}
+
+/* Re-tuning after a confirmed hit would reset squelch and cut off the call. */
+void RADIO_ProbeUnmute(uint32_t f)
+{
+	if (!s_probe || s_state == RADIO_TX) return;
 	s_listen = true;
-	BK4819_SetAF(am ? BK4819_AF_AM : BK4819_AF_FM);
+	BK4819_SetAF(RADIO_ProbeAm(f) ? BK4819_AF_AM : BK4819_AF_FM);
 	IO_Amp(AUDIO_RX, true);
 	IO_LedRx(true);
 }
@@ -456,15 +463,33 @@ bool RADIO_Probing(void) { return s_probe; }
 bool RADIO_ProbeListening(void) { return s_listen; }
 
 /* the squelch's open and close RSSI levels for gVfo (raw, as RADIO_Rssi); squelch 0 as 1 */
-static void sq_levels(uint8_t *o, uint8_t *c)
+static void sq_at(uint32_t f, uint8_t *o, uint8_t *c)
 {
 	uint8_t sq = gVfo.squelch ? gVfo.squelch : 1u;
 	if (CALIB_Present())
-		CALIB_Squelch(gVfo.freq, sq, o, c);
+		CALIB_Squelch(f, sq, o, c);
 	else {
 		*o = (uint8_t)((-127 + 5 * sq + 160) * 2);
 		*c = (uint8_t)(*o - 6u);
 	}
+}
+
+static void sq_levels(uint8_t *o, uint8_t *c) { sq_at(gVfo.freq, o, c); }
+
+/* Spectrum sweep leaves gVfo intact. Use the probed band's calibration.
+ * A level hit only starts a check. The caller still waits for hardware squelch. */
+bool RADIO_ProbeCandidate(uint32_t f, uint16_t raw)
+{
+	uint8_t o, c;
+	if (!s_probe || s_listen || !FREQ_OK(f)) return false;
+	sq_at(f, &o, &c);
+	if (raw + 4u < o) return false;
+	BK4819_SetFilterBandwidth(RADIO_ProbeAm(f));
+	BK4819_SetVolume(gVfo.volume);
+	BK4819_CssOff();
+	BK4819_WriteRegister(BK4819_REG_78, (uint16_t)(o << 8 | c));
+	BK4819_RxBand(f);
+	return true;
 }
 
 /* CW as the receiver hears it (radio/morse.h), every tick: tone = the BK4819's audio level (REG_64) over level;
@@ -495,6 +520,10 @@ bool RADIO_CwKey(bool tone, uint16_t level, uint16_t *raw)
 	if (raw)
 		*raw = 0;
 	if (s_state == RADIO_TX || s_probe || s_parked || s_rx_asleep || s_beep_ms || s_cw_wait_ms)
+		return on = false;
+	/* No possible key until the next squelch sample. The MORSE app still
+	 * gets its raw meter reading even in silence. */
+	if (!s_cw_sig_ms && !raw)
 		return on = false;
 	if (tone) {
 		uint16_t v = BK4819_GetVoiceLevel();
@@ -699,6 +728,14 @@ static void squelch_levels(void)
 	}
 	BK4819_WriteRegister(BK4819_REG_78, (uint16_t)(o << 8 | c));
 	BK4819_RxBand(gVfo.freq);            /* REG_4F by band (stock V0.04 writes it with REG_78; NRF none) */
+}
+
+/* Use the last 10 ms sample. RADIO_Carrier would do another bus transaction.
+ * Keep the fast loop during tone acquisition and the CW decoder's hang time. */
+bool RADIO_Quiet(void)
+{
+	return s_state == RADIO_RX && !s_open_count && !s_cw_sig_ms && !s_cw_wait_ms && !s_settle &&
+	       !s_beep_ms && !s_mute_ms && !s_rx_asleep && !s_probe && !s_parked && !s_overlay && !s_monitor;
 }
 
 /* A signal is there, tone or not: the chip's own squelch result (REG_0C bit 1, no tone in it). Dual watch uses it
@@ -1502,7 +1539,7 @@ bool (*gRadioBeepHook)(uint16_t hz, uint16_t ms);
 
 void RADIO_BeepCancel(void)
 {
-#if APP_FM_ENABLE
+#if JL_AUDIO_ENABLE
 	FMRX_BeepCancel();                 /* the MCU's DAC: the tone's own count and the amp */
 #endif
 	if (s_beep_ms)

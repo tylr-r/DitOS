@@ -139,8 +139,28 @@ static void sender(void)
 	printf("ok   sender timing (PARIS: %d ms on, %d ms in all)\n", on, total);
 }
 
+/* The quiet path must still handle bounce, held carriers, trailing spaces
+ * and resuming at the learned speed. Compare every tick to the full decoder. */
+static void quiet(void)
+{
+	MorseDec_t full, live;
+	MORSE_DecReset(&full);
+	MORSE_DecReset(&live);
+	int n = keyline("VVV TEST 73", 24, 0, K, sizeof K);
+	for (int pass = 0; pass < 2; pass++)
+		for (int i = -3000; i < n + 3000; i++) {
+			bool key = i == -2 || (i >= 0 && i < n && K[i]) || (i >= n + 300 && i < n + 600);
+			for (int j = 0; j < 5; j++) {
+				char a = MORSE_DecTick(&full, key, 2);
+				char b = MORSE_Listen(&live, key, 2);
+				CHECK(a == b && MORSE_DecWpm(&full) == MORSE_DecWpm(&live), "quiet decoder at %d", i);
+			}
+		}
+}
+
 int main(void)
 {
+	quiet();
 	srand(1);
 	table();
 	sender();

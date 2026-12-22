@@ -23,9 +23,7 @@
 #include "driver/system.h"
 #include "platform/jl_sdk/bt_glue.h"
 #include "platform/jl_sdk/bt_le.h"
-#if APP_FM_ENABLE
 #include "platform/jl_sdk/fmrx.h"
-#endif
 
 /* ------------------------------------------------------------------ the library's calls we use */
 extern const void *hci_transport_h4_controller_instance(void);
@@ -586,7 +584,7 @@ static bool start(void)
 	P33_Write(6, (uint8_t)((P33_Read(6) & ~7u) | 7u));
 
 	gBtLe.step = 2;
-#if APP_FM_ENABLE
+#if JL_AUDIO_ENABLE
 	(void)FMRX_BeepPrepare();            /* it starts at 48 MHz only; asleep it was closed */
 	/* The fast clock, as for the FM radio. At 48 MHz (code fetched from the flash at the same rate) a phone's connection
 	 * never got going: the controller took it (LE Connection Complete) and dropped it as "failed to be established"
@@ -635,7 +633,7 @@ static void stop(void)
 	hci_controller_destory();
 	IRQ_Free(38);
 	IRQ_Free(39);
-#if APP_FM_ENABLE
+#if JL_AUDIO_ENABLE
 	FMRX_ClockBack();
 #endif
 	s_on = s_kind = 0;

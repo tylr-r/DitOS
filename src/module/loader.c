@@ -74,6 +74,11 @@ void MODULES_Init(void)
 			a += foot(h) - MAP_UNIT;
 			continue;
 		}
+#ifdef DITOS_DAC_ONLY
+		/* A system-only update may leave the previous receiver module in its slot. */
+		if (h->id == MOD_FMRADIO)
+			continue;
+#endif
 		add((const AppDef_t *)(uintptr_t)h->def, h, h->id, h->flags);
 		if (!(h->flags & MOD_F_SHARED))
 			ram_init(h);

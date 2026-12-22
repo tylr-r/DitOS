@@ -7,13 +7,7 @@
 #include "driver/gpio.h"
 #include "driver/system.h"
 #include "driver/wire.h"
-
-#ifndef APP_FM_ENABLE
-#define APP_FM_ENABLE 0
-#endif
-#if APP_FM_ENABLE
 #include "platform/jl_sdk/fmrx.h"
-#endif
 
 /* The pins the core says an app may have. PC6 only: measured free (docs/RE-NOTES.md). A mutation test compiles this
  * file with a different IO_ALLOWED and the pin table test must then fail. */
@@ -100,7 +94,7 @@ void IO_BootGuard(void)
 
 static void perf_back(void)
 {
-#if APP_FM_ENABLE
+#if JL_AUDIO_ENABLE
 	if (s_flags & F_FAST) {
 		FMRX_ClockBack();
 		SYSTEM_SetTicksPerSec(0);       /* the crystal's rate again */
@@ -267,7 +261,7 @@ bool PERF_Set(uint8_t level)
 		perf_back();
 		return true;
 	}
-#if PERF_FAST_MEASURED && APP_FM_ENABLE
+#if PERF_FAST_MEASURED && JL_AUDIO_ENABLE
 	if (s_flags & F_FAST)
 		return true;
 	if (WIRE_On())
