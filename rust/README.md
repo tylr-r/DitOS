@@ -4,7 +4,7 @@ After [setup](#fresh-apple-silicon-checkout), double-click **tools/Open Simulato
 
 The demo starts on **Pine Ridge, 146.52000 MHz**. Click a channel to tune to it, or choose **Manual tuning**, enter a frequency in MHz and click **Tune**. The four sample channels are fictional and receive-only. No radio is connected.
 
-Click **Simulate signal** for a three-second call. **RX ONLY** means the channel blocks transmission. On single-channel Home, green bars show signal strength. After the signal ends, click **Activity** to see the channel, call length and time since it ended. **Home** returns to the main screen. **Restart** restores the demo and clears the log.
+Click **Simulate signal** for a three-second call. **RX ONLY** means the channel blocks transmission. When the home screen shows one channel, green bars show signal strength. After the signal ends, click **Activity** to see the channel, call length and time since it ended. **Home** returns to the main screen. **Restart** restores the demo and clears the log.
 
 ## Channel controls
 
@@ -68,7 +68,7 @@ Open **Spectrum → Choose bands → Saved profiles** in the simulator. On the r
 
 Slot changes take effect when confirmed. The active plan stays separate. Double-tapping the side button runs the active plan even if you later delete the saved copy.
 
-For USB editing, return to idle Home, open **DitOS Settings → Scan bands** and choose a slot. **Save copy** writes your current edits to an empty slot. **Load** previews a saved copy. **Save bands** activates the displayed settings. The page checks each write by reading it back. Older firmware still uses its original band controls.
+For USB editing, leave the radio idle on the home screen, open **DitOS Settings → Scan bands** and choose a slot. **Save copy** writes your current edits to an empty slot. **Load** previews a saved copy. **Save bands** activates the displayed settings. The page checks each write by reading it back. Older firmware still uses its original band controls.
 
 ### During a sweep
 
@@ -129,7 +129,7 @@ Connect the programming cable with the radio running normally. Close other progr
 python3 tools/radiomon.py cpu --port /dev/cu.usbserial-20130
 ```
 
-The monitor requests `!state` once a second. Press Ctrl+C to stop or add `--count 30` for 30 samples. The `cpu` field gives the percentage of the last completed measurement window spent inside `APP_Tick`, including hardware waits. The `tick` field gives the last loop interval in milliseconds. Allow a second for the first reading. For a baseline, stay on quiet Home with Task Manager closed.
+The monitor requests `!state` once a second. Press Ctrl+C to stop or add `--count 30` for 30 samples. The `cpu` field gives the percentage of the last completed measurement window spent inside `APP_Tick`, including hardware waits. The `tick` field gives the last loop interval in milliseconds. Allow a second for the first reading. For a baseline, tune to a channel with no signal, close Task Manager and leave the home screen open.
 
 ## Sweep timing
 
@@ -151,11 +151,11 @@ python3 tools/radiomon.py battery --port /dev/cu.usbserial-20130 --interval 60 -
 
 Omit `--count` for a continuous log and press Ctrl+C to stop. Each row gives elapsed seconds, cached battery millivolts, estimated percentage and charging status (1 while charging). The `!battery` command reads the most recent sample. It leaves settings unchanged. The percentage is an estimate. Use elapsed time to a consistent endpoint for [runtime comparisons](../docs/hardware-checklist.md).
 
-## Quiet listening in rust07
+## Waiting for a signal
 
-On single-channel Home and Quick Menu, DitOS runs one application loop per 10 ms receiver check once the channel settles. A new signal, raw key or PTT contact, or cable traffic brings back the 2 ms target. The first contact or cable byte can take up to 8 ms longer to notice. The side key stays on the fast schedule through the double-tap window. Scanning, dual watch, VOX, Bluetooth activity, apps and streaming keep their usual timing. The separate sleep schedule is unchanged.
+Starting with rust07, DitOS runs the main loop every 10 ms when there’s no signal in single-channel mode and the home screen or Quick Menu is open. A signal, a button press or data from the cable brings the interval back to 2 ms. The radio can take up to 8 ms longer to detect the first button press or byte from the cable. The side key stays on the fast schedule through the double-tap window. Scanning, dual watch, VOX, Bluetooth activity, apps and streaming keep their usual timing. The separate sleep schedule is unchanged.
 
-Use the cable on quiet Home to compare builds. Task Manager runs as an active app. Leave at least two seconds between readings so the previous request falls outside the last measurement window. The awake scheduler still waits in a loop, so the CPU reading measures available application time and cannot predict battery life.
+To compare builds, use the cable with the home screen open and no signal on the selected channel. Opening Task Manager changes the timing. Leave at least two seconds between readings so the previous request falls outside the last measurement window. The awake scheduler still waits in a loop, so the CPU reading measures available application time and cannot predict battery life.
 
 Run `make -f rust/Makefile idle-check` to exercise idle and wake transitions on a simulated clock. The test checks receiver timing, cable activity, a short PTT contact, opening Quick Menu and starting Smart Scan.
 
@@ -187,7 +187,7 @@ Each region has its own limit. The two 4 KiB buffers for programming and channel
 
 On upstream `cd03b36` with the JieLi libraries, the Activity module uses 1,304 of the HEARD slot's 2,048 bytes. The original uses 876. Both reserve 4 bytes of static RAM. The difference includes the layout and formatting changes. Stack use and rust10 hardware behavior remain unmeasured.
 
-The experimental build displays `rust10`. Quiet single-channel Home reuses its display for up to 250 ms. Keys and receive or transmit transitions update immediately. During reception the meter refreshes at up to 20 Hz. The receiver tick remains 10 ms and the backlight fade remains 750 ms. Routine settings saves are silent. Saving a channel or a name still shows a confirmation, and save failures still trigger an alert. Activity uses HEARD slot 2 with module version 1.1. The original C module remains at 1.0.
+The experimental build displays `rust10`. When the home screen shows one channel and there’s no signal, DitOS can wait up to 250 ms between redraws. The display updates immediately when you press a key or the radio starts or stops receiving or transmitting. During reception the meter refreshes at up to 20 Hz. The receiver tick remains 10 ms and the backlight fade remains 750 ms. Routine settings saves are silent. Saving a channel or a name still shows a confirmation, and save failures still trigger an alert. Activity uses HEARD slot 2 with module version 1.1. The original C module remains at 1.0.
 
 For an NRFB that shipped with V0.05, use the `ufw-nrfb05` build target with the matching V0.05 stock file and loader patch. The V0.04 loader is incompatible. A CHIRP backup covers channels and settings only. If the radio fails before it can enter update mode, the programming cable cannot restore it. Review [backup options](../docs/DUMP.md) and [hardware recovery](../docs/TESTING.md) before testing.
 

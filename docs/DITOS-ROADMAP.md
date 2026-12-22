@@ -4,7 +4,7 @@ The test radio is a 5RMINI NRFB with hardware V1.7 and original firmware V0.05. 
 
 ## Running on the test radio
 
-[ditos-rust07](https://github.com/tylr-r/DitOS/tree/ditos-rust07) boots on this unit. Quiet Home used 26.0% of the application loop, down from 79.3% on rust06. The measurement includes hardware waits. We have no battery runtime comparison yet.
+[ditos-rust07](https://github.com/tylr-r/DitOS/tree/ditos-rust07) boots on this unit. With no signal and the home screen open, the radio spent 26.0% of its time in the application loop, down from 79.3% on rust06. The measurement includes hardware waits. We have no battery runtime comparison yet.
 
 The side button is set to Smart Scan on tap, Spectrum Scan on double-tap and Monitor on hold. The [hardware checklist](hardware-checklist.md) separates cable tests from physical button tests.
 

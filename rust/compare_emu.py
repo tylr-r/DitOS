@@ -107,7 +107,8 @@ with TemporaryDirectory() as tmp:
         raise SystemExit(log.getvalue().replace('.\n', '')[-500:])
 
 
-for label, start, receiving in [('Quiet Home', 2002, False), ('Receiving', 4002, True)]:
+for label, start, receiving in [('Waiting for a signal', 2002, False),
+                                ('Receiving a transmission', 4002, True)]:
     end = start + 1000
     assert [t for t in radio if start <= t < end] == list(range(start, end, 10))
     window = [t for t in ticks if start <= t < end]
@@ -118,4 +119,4 @@ for label, start, receiving in [('Quiet Home', 2002, False), ('Receiving', 4002,
 grid = [46256250, 11850000, 44600625, 14652000]
 assert all((freq, wait) == (grid[i % 4], 3200) for i, (_, _, freq, wait) in enumerate(probes))
 assert probes[160][0] > 7950000 and probes[560][0] - probes[160][0] == 400 * 3200
-print('Memory scan', probes[560][1] - probes[160][1], 'instructions, 400 checks')
+print('Scanning saved channels', probes[560][1] - probes[160][1], 'instructions, 400 checks')

@@ -4,19 +4,19 @@ We ran two NRFB firmware builds in the same pi32v2 emulator with the LCD enabled
 
 | Test | Open UV-5R Mini instructions | DitOS instructions | Reduction |
 | --- | ---: | ---: | ---: |
-| Quiet Home, 1 second on a quiet channel | 2,082,365 | 186,107 | 91.1% |
-| Receiving, 1 second of a simulated call | 2,165,383 | 938,274 | 56.7% |
-| Memory scan, 400 channel checks | 2,180,192 | 2,150,628 | 1.4% |
+| Waiting for a signal, 1 second | 2,082,365 | 186,107 | 91.1% |
+| Receiving a transmission, 1 second | 2,165,383 | 938,274 | 56.7% |
+| Scanning saved channels, 400 checks | 2,180,192 | 2,150,628 | 1.4% |
 
-Each bar starts at zero and uses the same scale up to 2.2 million instructions. We calculated each reduction from the unrounded counts using the upstream count as the denominator.
+The charts use the same scale, from zero to 2.2 million CPU instructions. The percentages show how many fewer instructions DitOS used compared with Open UV-5R Mini.
 
-## What the emulator measured
+## What we tested
 
-The [benchmark](../../rust/compare_emu.py) boots both builds separately with the same [four demo memories](../../rust/demo.py) and forces single-channel view on both. It advances the clock to each scheduler deadline and accounts for receiver settling. It skips the time a physical CPU or display would take to do the work. Instruction counts alone cannot tell us how fast the radio scans, how weak a signal it can hear or how long the battery lasts.
+The [test script](../../rust/compare_emu.py) loaded the same [four saved channels](../../rust/demo.py) into both versions and set each radio to display one channel. The emulator accounts for the time the receiver needs to settle after changing frequency. It doesn’t model how long the processor takes to run the code or the display takes to update. We need a real radio to measure scan speed, sensitivity and battery life.
 
-* **Quiet Home.** From 2,002 to 3,002 ms on 146.520 MHz, the upstream firmware ran 500 application ticks and DitOS ran 100. Both called `RADIO_Tick` every 10 ms. [Quiet listening](../../rust/README.md#quiet-listening-in-rust07) can add up to 8 ms before the radio notices a keypress.
-* **Receiving.** The simulator supplied a strong signal from 3,200 to 5,200 ms. From 4,002 to 5,002 ms, both builds ran 500 application ticks and 100 receiver checks. The benchmark verifies that the radio stayed in receive mode throughout the sample.
-* **Memory scan.** At 7,000 ms the simulator held **#** for 950 ms to start regular scanning. We skipped the first 160 probes, then counted 100 passes through the same four channels. Both builds visited them in the same order and requested a 3.2 ms wait per probe. Smart Scan and Spectrum Scan are outside this comparison.
+* **Waiting for a signal.** We tuned to 146.520 MHz with no signal present. From 2,002 to 3,002 ms, Open UV-5R Mini ran its main loop 500 times and DitOS ran it 100 times. Both checked the receiver every 10 ms. [Running the loop less often](../../rust/README.md#waiting-for-a-signal) can delay the first response to a keypress by up to 8 ms.
+* **Receiving a transmission.** The emulator supplied a strong signal from 3,200 to 5,200 ms. We measured one second of continuous reception, from 4,002 to 5,002 ms. Both versions ran the main loop 500 times and checked the receiver 100 times.
+* **Scanning saved channels.** At 7,000 ms the script held **#** for 950 ms to start a regular scan. We skipped the first 160 checks, then counted 100 passes through the same four channels. Both versions checked the channels in the same order and waited 3.2 ms at each frequency. This test didn’t use Smart Scan or Spectrum Scan.
 
 ## Run the comparison
 
@@ -33,4 +33,4 @@ python3 -B rust/compare_emu.py "$upstream/build/fw"
 python3 -B rust/compare_emu.py build/rust-fw
 ```
 
-The published run used pi32v2-llvm 23.1.6-2, pi32v2-isa `2343083` and the JieLi SDK at `fdc018d`. All tests run locally without a radio.
+We used pi32v2-llvm 23.1.6-2, pi32v2-isa `2343083` and the JieLi SDK at `fdc018d`. All tests run locally without a radio.

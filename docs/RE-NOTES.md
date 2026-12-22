@@ -15,11 +15,11 @@ For this comparison we adapted the [sweep test](../rust/sweep_emu.py) to open a 
 
 The emulator advances its clock for receiver waits and skips physical display latency. The 56.4% reduction applies to instruction count. To compare elapsed time, use the [hardware timing procedure](../rust/README.md#sweep-timing).
 
-### Quiet Home on the radio
+### CPU use while waiting for a signal
 
-We sampled the [application loop](../rust/README.md#quiet-listening-in-rust07) over USB on one 5RMINI NRFB V1.7. Both builds stayed on the same quiet channel. We took five readings before opening the menus and five more after returning Home, a little over two seconds apart.
+We sampled the [application loop](../rust/README.md#waiting-for-a-signal) over USB on one 5RMINI NRFB V1.7. Both builds stayed on the same quiet channel. We took five readings before opening the menus and five more after returning to the home screen, a little over two seconds apart.
 
-| Build | First five readings (%) | After returning Home (%) | Mean |
+| Build | First five readings (%) | After returning to the home screen (%) | Mean |
 | --- | --- | --- | ---: |
 | rust06 | 80, 79, 79, 79, 79 | 80, 80, 79, 79, 79 | 79.3% |
 | rust07 | 26, 26, 26, 26, 26 | 26, 26, 26, 26, 26 | 26.0% |
@@ -32,13 +32,13 @@ The NRFB demo ran the same 256 quiet probes in `rust/sweep_emu.py` with the same
 
 The emulator skips physical device latency and advances its test clock by the requested settle time. The default 3,683 frequencies still require at least 11.79 seconds in receiver waits alone on a quiet pass without skips. The software comparison cannot establish elapsed time or sensitivity on hardware. The read-only `!sweep` reply reports milliseconds, probe count, rechecks and candidate peaks for the current or last session.
 
-The rust09 active record stays at 0xAA00. Six independent 64-byte records from 0xAA40 through 0xABBF hold profiles. Each has a checksum that covers its slot, plan and name. The settings header advertises `profiles=6`. Read with `!profile N` (1 through 6). For writes append a space and 104 uppercase hex digits (eight zero-padded name bytes followed by the 44-byte plan), or a space and `-` to delete. Writes require idle Home. An empty or invalid record reads as `-`.
+The rust09 active record stays at 0xAA00. Six independent 64-byte records from 0xAA40 through 0xABBF hold profiles. Each has a checksum that covers its slot, plan and name. The settings header advertises `profiles=6`. Read with `!profile N` (1 through 6). For writes append a space and 104 uppercase hex digits (eight zero-padded name bytes followed by the 44-byte plan), or a space and `-` to delete. To write settings, leave the radio idle on the home screen. An empty or invalid record reads as `-`.
 
 ## DitOS rust09 Spectrum Scan
 
 The scan plan occupies two 32-byte records at 0xAA00 through 0xAA3F in the user settings sector. The 44-byte plan contains two pairs of 10 Hz limits, two nine-byte name fields, eight step indices, a selection mask and the Adaptive flag. A four-byte checksum covers the plan. Missing or invalid records load the defaults. The eight recent detections live in RAM.
 
-The remote settings header advertises `bands=1`. Read with `!bands` or write the entire plan with `!bands` followed by a space and 88 uppercase hex digits. Only idle Home accepts writes. The settings page compares a separate read with the requested bytes. A browser test saved a renamed range and Full mode, then a fresh emulator process loaded both from the saved external flash image.
+The remote settings header advertises `bands=1`. Read with `!bands` or write the entire plan with `!bands` followed by a space and 88 uppercase hex digits. The radio accepts changes while idle on the home screen. The settings page compares a separate read with the requested bytes. A browser test saved a renamed range and Full mode, then a fresh emulator process loaded both from the saved external flash image.
 
 ## DitOS scan input on NRFB V0.05
 
@@ -52,12 +52,12 @@ covers consecutive 70 ms presses with 2 ms and 144 ms ticks.
 ## DitOS CPU measurements (2026-12-21)
 
 On the NRFB V0.05 test radio running rust04, the RUNNING page showed 97% after
-6.5 seconds without serial traffic. Quiet Home ticks were usually 5 to 6 ms.
+6.5 seconds without serial traffic. With the home screen open and no signal, the main loop usually ran every 5 to 6 ms.
 RUNNING ticks were usually 2 to 3 ms with some at 86 to 93 ms. The percentage
 includes waits inside `APP_Tick` and excludes `SYSTEM_WaitUntil`.
 
-The rust05 emulator averaged 2,222 instructions per quiet Home tick across 40
-ticks spaced 5 ms apart. The previous build averaged 4,398. RUNNING wrote
+With no signal and the home screen open, rust05 averaged 2,222 instructions
+per loop in the emulator. We measured 40 loops spaced 5 ms apart. The previous build averaged 4,398. RUNNING wrote
 1,008 pixels when one row changed and zero on an unchanged refresh. The earlier
 rust05 build wrote 7,056 each refresh. Hardware measurements are pending.
 

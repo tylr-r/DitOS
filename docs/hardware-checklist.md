@@ -4,7 +4,7 @@ Record the build and radio revision with each result. Read the [testing guide](T
 
 ## Verified on one 5RMINI NRFB, hardware V1.7, stock V0.05
 
-- [x] rust07 booted. Ten quiet Home samples per build averaged 79.3% in rust06 and 26.0% in rust07, including waits.
+- [x] rust07 booted. With no signal and the home screen open, the radio spent 79.3% of its time in the application loop on rust06 and 26.0% on rust07. Each average includes ten readings and counts hardware waits.
 - [x] Read back Smart Scan on tap, Spectrum Scan on double-tap and Monitor on hold. Other button assignments were unchanged.
 - [x] Cable taps started both scans. Twelve samples showed twelve different memory positions in Smart Scan and twelve distinct frames in Spectrum Scan. Exit restored the original tuning in both. Spectrum missed one 80 ms cable Exit and accepted a 440 ms retry.
 - [x] rust08 booted on the same NRFB. Cable tests opened Channels and Details.
@@ -31,7 +31,7 @@ Record the build and radio revision with each result. Read the [testing guide](T
 - [ ] Check receiver registers 0x6F, 0x65 and 0x4F during speech and static. Missing readings should leave the channel eligible.
 - [ ] Sweep a known source at both ends and the midpoint of a recorded range. Include a partial final step. Record displayed error in kHz, weakest reliable input in dBm and seconds per full pass without a signal. Check muted false peaks, FM and airband reception, half-second resume, eight distinct markers, skip, restore, hold and Exit.
 - [ ] Compare the signal graph with known input levels and verify receiver recovery after Exit.
-- [ ] Use the [battery logger](../rust/README.md#battery-log) for separate quiet Home, Smart Scan and Spectrum Scan runs. Start each with the same fully charged pack. Keep volume, backlight, traffic and cable sampling interval fixed. Disconnect charging power. Record elapsed time to the same low-battery indication, voltage and any gaps. Repeat before reporting a runtime difference.
+- [ ] Use the [battery logger](../rust/README.md#battery-log) for three separate tests. Leave the radio on one channel with no signal, then test Smart Scan and Spectrum Scan separately. Start each with the same fully charged pack. Keep volume, backlight, traffic and cable sampling interval fixed. Disconnect charging power. Record elapsed time to the same low-battery indication, voltage and any gaps. Repeat before reporting a runtime difference.
 
 ## Upstream C firmware checklist
 

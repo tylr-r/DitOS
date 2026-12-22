@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="272" height="226" viewBox="0 0 272 226" role="img" aria-labelledby="title desc">
-  <title id="title">Memory scan · 400 channel checks</title>
-  <desc id="desc">Memory scan in the emulator. DitOS used 1.4% fewer instructions than Open UV-5R Mini (2,150,628 vs. 2,180,192).</desc>
+  <title id="title">Scanning saved channels · 100 passes through 4 channels</title>
+  <desc id="desc">While scanning saved channels, DitOS used 1.4% fewer CPU instructions than Open UV-5R Mini (2,150,628 vs. 2,180,192).</desc>
   <rect width="272" height="226" rx="12" fill="#0f1926"/>
   <g font-family="Arial, Helvetica, sans-serif" fill="#f1f6fb">
-    <text x="17" y="28" font-size="12" font-weight="bold" letter-spacing="1.2" fill="#67d5ff">MEMORY SCAN</text>
+    <text x="17" y="28" font-size="17" font-weight="bold" fill="#67d5ff">Scanning saved channels</text>
     <text x="16" y="69" font-size="35" letter-spacing="-1.5" font-weight="bold">1.4%</text>
     <text x="103" y="67" font-size="15">fewer instructions</text>
     <text x="17" y="98" font-size="14">Open UV-5R Mini</text>
@@ -15,6 +15,6 @@
     <rect x="17" y="155" width="238" height="11" rx="2" fill="#26364a"/>
     <rect x="17" y="155" width="232.66" height="11" rx="2" fill="#67d5ff"/>
     <path d="M17 185H255" stroke="#324256"/>
-    <text x="17" y="209" font-size="14" fill="#bacadc">400 channel checks</text>
+    <text x="17" y="209" font-size="14" fill="#bacadc">100 passes through 4 channels</text>
   </g>
 </svg>

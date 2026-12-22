@@ -1,32 +1,30 @@
 # DitOS for the Baofeng UV-5R Mini
 
-DitOS shows one channel at a time by default. The name is large, with the exact frequency just below it. Both stay in place as you scan. When someone keys up, the scan marker gives way to a green signal meter.
+DitOS is experimental firmware for the Baofeng UV-5R Mini. By default, the radio shows one channel at a time, with the name in large type and the frequency underneath. You can see both while scanning. When the radio picks up a transmission, a green meter shows the signal strength.
 
 <p>
-  <img src="docs/ditos/home.png" width="32%" alt="Home showing Pine Ridge on 146.52000 MHz">
+  <img src="docs/ditos/home.png" width="32%" alt="The home screen shows Pine Ridge on 146.52000 MHz">
   <img src="docs/ditos/call.png" width="32%" alt="Smart Scan receiving on Pine Ridge with a green signal meter">
   <img src="docs/ditos/spectrum.png" width="32%" alt="Spectrum centered on 146.52000 MHz with a 500 kHz span and a waterfall">
 </p>
 
-*Home, Smart Scan during a call, and Spectrum. All three screens come from the rust07 simulator.*
+*The home screen, Smart Scan during a transmission, and the spectrum display in the rust07 simulator.*
 
-This experimental fork of [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) uses Rust for the home screen, channel browser and activity log alongside the original C firmware. To watch two channels, go to **All Settings → Scan → Watch Mode**.
+To monitor two channels, open **All Settings → Scan → Watch Mode**.
 
 ## Performance vs. Open UV-5R Mini
 
-DitOS used **91.1% fewer instructions on a quiet channel** and **56.7% fewer during a call** in the emulator. Both builds checked the receiver 100 times per simulated second.
+We compared DitOS with [the version of Open UV-5R Mini it’s based on](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/tree/cd03b36985d2c42b927f810d2462e8544703b27f) in the same emulator. While waiting for a signal, **DitOS used 91.1% fewer CPU instructions**. Both versions still checked for a signal 100 times a second.
 
 <p align="center">
-  <img src="docs/ditos/idle.svg" width="272" alt="Quiet Home in the emulator. DitOS used 91.1% fewer instructions than Open UV-5R Mini (186,107 vs. 2,082,365).">
-  <img src="docs/ditos/receive.svg" width="272" alt="Receiving in the emulator. DitOS used 56.7% fewer instructions than Open UV-5R Mini (938,274 vs. 2,165,383).">
-  <img src="docs/ditos/sweep.svg" width="272" alt="Memory scan in the emulator. DitOS used 1.4% fewer instructions than Open UV-5R Mini (2,150,628 vs. 2,180,192).">
+  <img src="docs/ditos/idle.svg" width="272" alt="While waiting for a signal, DitOS used 91.1% fewer CPU instructions than Open UV-5R Mini (186,107 vs. 2,082,365).">
+  <img src="docs/ditos/receive.svg" width="272" alt="While receiving a transmission, DitOS used 56.7% fewer CPU instructions than Open UV-5R Mini (938,274 vs. 2,165,383).">
+  <img src="docs/ditos/sweep.svg" width="272" alt="While scanning saved channels, DitOS used 1.4% fewer CPU instructions than Open UV-5R Mini (2,150,628 vs. 2,180,192).">
 </p>
 
-On a quiet channel, the [Open UV-5R Mini build we forked](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/tree/cd03b36985d2c42b927f810d2462e8544703b27f) ran its main loop five times per receiver check. DitOS ran it once. During the call, both ran the loop 500 times per second.
+We scanned four saved channels. The version of Open UV-5R Mini we tested didn’t have Spectrum Scan, so we left it out of the comparison. We haven’t measured scan speed or battery life on the radio yet.
 
-**Memory scanning was nearly even.** DitOS used 1.4% fewer instructions over 400 channel checks. We tested regular scan because the upstream build lacks Spectrum Scan. These counts measure software work. Sweep speed and battery life need hardware tests.
-
-[Benchmark data and reproduction steps](docs/ditos/performance.md) · [Measure sweep speed on hardware](rust/README.md#sweep-timing)
+[How we ran the tests](docs/ditos/performance.md) · [How to time a scan on your radio](rust/README.md#sweep-timing)
 
 ## Try it without a radio
 
@@ -43,7 +41,7 @@ The simulator opens in your browser with four fictional receive-only channels. C
 
 Keep Terminal open while you use it. Press **Ctrl+C** to stop. Next time, double-click **tools/Open Simulator.command**.
 
-## Find a channel in rust08
+## Browse saved channels
 
 <p>
   <img src="docs/ditos/channels.png" width="32%" alt="The cursor previews North Summit while the dot marks Pine Ridge">
@@ -51,9 +49,9 @@ Keep Terminal open while you use it. Press **Ctrl+C** to stop. Next time, double
   <img src="docs/ditos/quick.png" width="32%" alt="Six numbered Quick Menu rows with squelch set to 3">
 </p>
 
-On single-channel Home, **tap A/B** to browse. The dot marks the tuned channel. Move the highlight with the rocker. **Menu** tunes the highlighted channel and **Exit** cancels.
+With one channel on the home screen, **tap A/B** to browse your saved channels. A dot marks the channel you’re listening to. Use the up and down buttons to highlight another channel. Press **Menu** to switch or **Exit** to keep listening to the current channel.
 
-**Hold A/B** for half a second to see the current channel’s details. A custom hold assignment takes priority. In dual view, A/B still switches sides. In the simulator, use **Browse channels** and **Details**, or press **A** and **Shift+A**.
+**Hold A/B** for half a second to see the current channel’s details. If you’ve assigned another action to a long press, the radio uses that instead. When the screen shows two channels, A/B switches between them. In the simulator, use **Browse channels** and **Details**, or press **A** and **Shift+A**.
 
 ## Two ways to scan
 
@@ -83,7 +81,7 @@ You can also change buttons, display settings and the startup picture over the p
 
 ## Hardware and testing
 
-The test radio has booted rust08. The rust09 and rust10 scan changes have only run in the simulator. See the [DitOS roadmap](docs/DITOS-ROADMAP.md) and [hardware checklist](docs/hardware-checklist.md).
+We’ve tested rust08 on the radio. So far, we’ve only tested the rust09 and rust10 scan changes in the simulator. See the [DitOS roadmap](docs/DITOS-ROADMAP.md) and [hardware checklist](docs/hardware-checklist.md).
 
 The [ditos-rust07 checkpoint](https://github.com/tylr-r/DitOS/tree/ditos-rust07) booted on one **5RMINI NRFB** with hardware **V1.7** and original firmware **V0.05**. The upstream web flasher builds the original firmware. This NRFB needs the V0.05 loader. Do not use NRF or NRFB V0.04 images on it.
 
@@ -92,6 +90,8 @@ Read the [DitOS build notes](rust/README.md#checks), [backup options](docs/DUMP.
 This build omits the broadcast FM receiver to free memory. Two-way FM and narrow FM remain available. See the [US transmit settings](rust/README.md#us-transmit-default) for fresh and saved configurations.
 
 ## Development
+
+DitOS builds on [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini). The home screen, channel browser and activity log use Rust alongside the original C firmware.
 
 Use `rust/Makefile` for DitOS. The top-level Makefile builds the original C interface.
 
