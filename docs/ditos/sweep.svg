@@ -1,22 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="398" height="218" viewBox="0 0 398 218" role="img" aria-labelledby="title desc">
-  <title id="title">SPECTRUM SCAN / EMULATOR · 56.4% fewer instructions</title>
-  <desc id="desc">rust08 used 16.05M and rust10 used 7.00M. 802 frequency checks  ·  420 to 425 MHz.</desc>
-  <rect width="398" height="218" rx="12" fill="#0f1926"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="272" height="226" viewBox="0 0 272 226" role="img" aria-labelledby="title desc">
+  <title id="title">Memory scan · 400 channel checks</title>
+  <desc id="desc">Memory scan in the emulator. DitOS used 1.4% fewer instructions than Open UV-5R Mini (2,150,628 vs. 2,180,192).</desc>
+  <rect width="272" height="226" rx="12" fill="#0f1926"/>
   <g font-family="Arial, Helvetica, sans-serif" fill="#f1f6fb">
-    <text x="22" y="30" font-size="12" font-weight="bold" letter-spacing="1.25" fill="#6acbff">SPECTRUM SCAN / EMULATOR</text>
-    <text x="20" y="79" font-size="44" font-weight="bold" letter-spacing="-1.8">56.4%</text>
-    <text x="156" y="77" font-size="18" font-weight="bold">fewer instructions</text>
-    <g font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14">
-      <text x="22" y="116" fill="#d4dfeb">rust08</text>
-      <rect x="91" y="104" width="204" height="14" rx="2" fill="#243346"/>
-      <rect x="91" y="104" width="204.00" height="14" rx="2" fill="#97abc0"/>
-      <text x="376" y="116" text-anchor="end" fill="#d4dfeb" font-weight="bold">16.05M</text>
-      <text x="22" y="153" fill="#d4dfeb">rust10</text>
-      <rect x="91" y="141" width="204" height="14" rx="2" fill="#243346"/>
-      <rect x="91" y="141" width="88.92" height="14" rx="2" fill="#6acbff"/>
-      <text x="376" y="153" text-anchor="end" fill="#6acbff" font-weight="bold">7.00M</text>
-    </g>
-    <path d="M22 175H376" stroke="#324256"/>
-    <text x="22" y="199" font-size="14" fill="#bacadc">802 frequency checks  ·  420 to 425 MHz</text>
+    <text x="17" y="28" font-size="12" font-weight="bold" letter-spacing="1.2" fill="#67d5ff">MEMORY SCAN</text>
+    <text x="16" y="69" font-size="35" letter-spacing="-1.5" font-weight="bold">1.4%</text>
+    <text x="103" y="67" font-size="15">fewer instructions</text>
+    <text x="17" y="98" font-size="14">Open UV-5R Mini</text>
+    <text x="255" y="98" font-family="Menlo, Consolas, monospace" font-size="14" text-anchor="end">2,180,192</text>
+    <rect x="17" y="107" width="238" height="11" rx="2" fill="#26364a"/>
+    <rect x="17" y="107" width="235.86" height="11" rx="2" fill="#a5b7ca"/>
+    <text x="17" y="146" font-size="14">DitOS</text>
+    <text x="255" y="146" font-family="Menlo, Consolas, monospace" font-size="14" text-anchor="end">2,150,628</text>
+    <rect x="17" y="155" width="238" height="11" rx="2" fill="#26364a"/>
+    <rect x="17" y="155" width="232.66" height="11" rx="2" fill="#67d5ff"/>
+    <path d="M17 185H255" stroke="#324256"/>
+    <text x="17" y="209" font-size="14" fill="#bacadc">400 channel checks</text>
   </g>
 </svg>

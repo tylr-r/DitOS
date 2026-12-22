@@ -12,18 +12,21 @@ DitOS shows one channel at a time by default. The name is large, with the exact 
 
 This experimental fork of [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) uses Rust for the home screen, channel browser and activity log alongside the original C firmware. To watch two channels, go to **All Settings → Scan → Watch Mode**.
 
-## Performance
+## Performance vs. Open UV-5R Mini
 
-<p>
-  <img src="docs/ditos/sweep.svg" width="398" alt="Spectrum Scan in the emulator used 16.05 million instructions in rust08 and 7.00 million in rust10, a 56.4% reduction.">
-  <img src="docs/ditos/idle.svg" width="398" alt="On the test radio, quiet Home spent 79.3% of the time in the application loop in rust06 and 26.0% in rust07, a 67.2% reduction.">
+DitOS used **91.1% fewer instructions on a quiet channel** and **56.7% fewer during a call** in the emulator. Both builds checked the receiver 100 times per simulated second.
+
+<p align="center">
+  <img src="docs/ditos/idle.svg" width="272" alt="Quiet Home in the emulator. DitOS used 91.1% fewer instructions than Open UV-5R Mini (186,107 vs. 2,082,365).">
+  <img src="docs/ditos/receive.svg" width="272" alt="Receiving in the emulator. DitOS used 56.7% fewer instructions than Open UV-5R Mini (938,274 vs. 2,165,383).">
+  <img src="docs/ditos/sweep.svg" width="272" alt="Memory scan in the emulator. DitOS used 1.4% fewer instructions than Open UV-5R Mini (2,150,628 vs. 2,180,192).">
 </p>
 
-**Spectrum Scan saved over 9 million instructions in two passes.** In the emulator, rust08 and rust10 each checked 401 frequencies per pass with the same 3.2 ms receiver wait. Rust10 draws whole waterfall rows and reuses identical ones. We still need to compare sweep speed and weak-signal reception on the radio.
+On a quiet channel, the [Open UV-5R Mini build we forked](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/tree/cd03b36985d2c42b927f810d2462e8544703b27f) ran its main loop five times per receiver check. DitOS ran it once. During the call, both ran the loop 500 times per second.
 
-**On a quiet channel, the test radio spent 26.0% of its time in the application loop**, down from 79.3%. Rust07 runs the loop every 10 ms while listening on Home and switches back to 2 ms when a signal or keypress arrives. The [USB monitor](rust/README.md#cpu-over-usb) includes time spent waiting for hardware. We haven’t measured battery life.
+**Memory scanning was nearly even.** DitOS used 1.4% fewer instructions over 400 channel checks. We tested regular scan because the upstream build lacks Spectrum Scan. These counts measure software work. Sweep speed and battery life need hardware tests.
 
-[Benchmark data and test conditions](docs/RE-NOTES.md#ditos-performance) · [Measure a sweep over USB](rust/README.md#sweep-timing)
+[Benchmark data and reproduction steps](docs/ditos/performance.md) · [Measure sweep speed on hardware](rust/README.md#sweep-timing)
 
 ## Try it without a radio
 
