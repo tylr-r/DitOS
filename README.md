@@ -10,7 +10,7 @@ DitOS shows one channel at a time by default. The name is large, with the exact 
 
 *Home, Smart Scan during a call, and Spectrum. All three screens come from the rust07 simulator.*
 
-This experimental fork of [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) uses Rust for the home screen and activity log alongside the original C firmware. To watch two channels, go to **All Settings → Scan → Watch Mode**.
+This experimental fork of [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) uses Rust for the home screen, channel browser and activity log alongside the original C firmware. To watch two channels, go to **All Settings → Scan → Watch Mode**.
 
 ## Try it without a radio
 
@@ -26,6 +26,18 @@ make -f rust/Makefile demo
 The simulator opens in your browser with four fictional receive-only channels. Click **Simulate signal** for a three-second call. The simulator shows signal strength without playing audio.
 
 Keep Terminal open while you use it. Press **Ctrl+C** to stop. Next time, double-click **tools/Open Simulator.command**.
+
+## Find a channel in rust08
+
+<p>
+  <img src="docs/ditos/channels.png" width="32%" alt="The cursor previews North Summit while the dot marks Pine Ridge">
+  <img src="docs/ditos/details.png" width="32%" alt="North Summit receive frequency, tones, mode, squelch and scan membership">
+  <img src="docs/ditos/quick.png" width="32%" alt="Six numbered Quick Menu rows with squelch set to 3">
+</p>
+
+On single-channel Home, **tap A/B** to browse. The dot marks the tuned channel. Move the highlight with the rocker. **Menu** tunes the highlighted channel and **Exit** cancels.
+
+**Hold A/B** for half a second to see the current channel’s details. A custom hold assignment takes priority. In dual view, A/B still switches sides. In the simulator, use **Browse channels** and **Details**, or press **A** and **Shift+A**.
 
 ## Two ways to scan
 
@@ -51,6 +63,8 @@ You can also change buttons, display settings and the startup picture over the p
 
 ## Hardware and testing
 
+The rust08 candidate has only run in the simulator. See the [DitOS roadmap](docs/DITOS-ROADMAP.md) and [hardware checklist](docs/hardware-checklist.md).
+
 The [ditos-rust07 checkpoint](https://github.com/tylr-r/DitOS/tree/ditos-rust07) booted on one **5RMINI NRFB** with hardware **V1.7** and original firmware **V0.05**. The upstream web flasher builds the original firmware. This NRFB needs the V0.05 loader. Do not use NRF or NRFB V0.04 images on it.
 
 Read the [DitOS build notes](rust/README.md#checks), [backup options](docs/DUMP.md) and [recovery guide](docs/TESTING.md) before testing hardware. A CHIRP backup covers channels and settings only.
@@ -66,6 +80,7 @@ Use `rust/Makefile` for DitOS. The top-level Makefile builds the original C inte
 ```sh
 make -f rust/Makefile preview     # Run UI tests and render screen previews
 make -f rust/Makefile smoke       # Exercise the firmware in the emulator
+make -f rust/Makefile scan-check  # Check long calls, reply priority and noise rejection
 make -f rust/Makefile idle-check  # Check idle timing and wake-up behavior
 ```
 

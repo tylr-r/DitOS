@@ -1,10 +1,18 @@
-# UV-5R Mini Rust prototype
+# DitOS rust08 for the UV-5R Mini
 
-On this Mac, double-click **tools/Open Simulator.command** in the project folder. It opens the local demo in your browser. If it starts a server, keep that Terminal window open. Press Ctrl+C in that window to stop it.
+After [setup](#fresh-apple-silicon-checkout), double-click **tools/Open Simulator.command** in the project folder. It opens the local demo in your browser. If it starts a server, keep that Terminal window open. Press Ctrl+C in that window to stop it.
 
 The demo starts on **Pine Ridge, 146.52000 MHz**. Click a channel to tune to it, or choose **Manual tuning**, enter a frequency in MHz and click **Tune**. The four sample channels are fictional and receive-only. No radio is connected.
 
-Click **Simulate signal** for a three-second call. **RX ONLY** means the channel blocks transmission. The green **RX** timer shows how long the receiver has been open. After the signal ends, click **Activity** to see the channel, call length and time since it ended. **Home** returns to the main screen. **Restart** restores the demo and clears the log.
+Click **Simulate signal** for a three-second call. **RX ONLY** means the channel blocks transmission. On single-channel Home, green bars show signal strength. After the signal ends, click **Activity** to see the channel, call length and time since it ended. **Home** returns to the main screen. **Restart** restores the demo and clears the log.
+
+## Channel controls
+
+In single view, tap **A/B** to browse the active zone. The dot stays next to the tuned memory. Use the rocker to preview names and frequencies, **Menu** to tune and **Exit** to cancel. An unnamed memory shows its frequency. If you started in manual mode, **V/M** returns to your manual frequency.
+
+Hold **A/B** for half a second to inspect the current channel or manual frequency. Details include the saved transmit frequency or RX ONLY, offset, tones, modulation, power, squelch and scan membership or tuning step. Transmit restrictions still apply. To restore Details after assigning another hold action, set **A/B HOLD** to **NONE**. Dual view retains side switching.
+
+In the simulator use **Browse channels** or **Details**, tap or hold the on-screen key, or press **A** or **Shift+A**.
 
 ## Quick Menu
 
@@ -95,6 +103,16 @@ python3 tools/radiomon.py cpu --port /dev/cu.usbserial-20130
 
 The monitor requests `!state` once a second. Press Ctrl+C to stop or add `--count 30` for 30 samples. The `cpu` field gives the percentage of the last completed measurement window spent inside `APP_Tick`, including hardware waits. The `tick` field gives the last loop interval in milliseconds. Allow a second for the first reading. For a baseline, stay on quiet Home with Task Manager closed.
 
+## Battery log
+
+On rust08 or newer, use the same cable with the radio running normally. Choose your port and close other programs using it.
+
+```sh
+python3 tools/radiomon.py battery --port /dev/cu.usbserial-20130 --interval 60 --count 30 > battery.csv
+```
+
+Omit `--count` for a continuous log and press Ctrl+C to stop. Each row gives elapsed seconds, cached battery millivolts, estimated percentage and charging status (1 while charging). The `!battery` command reads the most recent sample. It leaves settings unchanged. The percentage is an estimate. Use elapsed time to a consistent endpoint for [runtime comparisons](../docs/hardware-checklist.md).
+
 ## Quiet listening in rust07
 
 On single-channel Home and Quick Menu, DitOS runs one application loop per 10 ms receiver check once the channel settles. A new signal, raw key or PTT contact, or cable traffic brings back the 2 ms target. The first contact or cable byte can take up to 8 ms longer to notice. The side key stays on the fast schedule through the double-tap window. Scanning, dual watch, VOX, Bluetooth activity, apps and streaming keep their usual timing. The separate sleep schedule is unchanged.
@@ -123,13 +141,14 @@ Each region has its own limit. The two 4 KiB buffers for programming and channel
 | Command | Result |
 | --- | --- |
 | `make -f rust/Makefile preview` | Runs the Rust tests, Smart Scan rotation tests and C screen and keypad checks. Writes `build/rust-ui/home.png`, the other home screen examples and `build/rust-ui/activity.png`. |
-| `make -f rust/Makefile smoke` | Checks the name and frequency on the NRF emulator, switches channels and watch modes, opens the Quick Menu and both plots, checks the scan shortcuts, then tests the HEARD controls on a blank boot. |
+| `make -f rust/Makefile scan-check` | Simulates a 30-second variable signal, reply priority, sustained static and manual restore in Carrier mode. |
+| `make -f rust/Makefile smoke` | Checks channel browsing, details, battery telemetry, name and frequency on the NRF emulator, switches channels and watch modes, opens the Quick Menu and both plots, checks the scan shortcuts, then tests the HEARD controls on a blank boot. |
 | `make -f rust/Makefile -j6 sizes` | Links the NRF and NRFB images in `build/rust-fw/` and reports sizes. |
 | `make -f rust/Makefile -j6 ENABLE_DEBUGGING=1 sizes` | Repeats both builds in `build/rust-fw-debug/`. |
 
-On upstream `cd03b36` with the JieLi libraries, the Activity module uses 1,288 of the HEARD slot's 2,048 bytes. The original uses 876. Both reserve 4 bytes of static RAM. The difference includes the layout and formatting changes. Stack use and physical hardware remain untested.
+On upstream `cd03b36` with the JieLi libraries, the Activity module uses 1,304 of the HEARD slot's 2,048 bytes. The original uses 876. Both reserve 4 bytes of static RAM. The difference includes the layout and formatting changes. Stack use and rust08 hardware behavior remain unmeasured.
 
-The experimental build displays `rust07`. Quiet single-channel Home reuses its display for up to 250 ms. Keys and receive or transmit transitions update immediately. During reception the meter refreshes at up to 20 Hz. The receiver tick remains 10 ms and the backlight fade remains 750 ms. Routine settings saves are silent. Saving a channel or a name still shows a confirmation, and save failures still trigger an alert. Activity uses HEARD slot 2 with module version 1.1. The original C module remains at 1.0.
+The experimental build displays `rust08`. Quiet single-channel Home reuses its display for up to 250 ms. Keys and receive or transmit transitions update immediately. During reception the meter refreshes at up to 20 Hz. The receiver tick remains 10 ms and the backlight fade remains 750 ms. Routine settings saves are silent. Saving a channel or a name still shows a confirmation, and save failures still trigger an alert. Activity uses HEARD slot 2 with module version 1.1. The original C module remains at 1.0.
 
 For an NRFB that shipped with V0.05, use the `ufw-nrfb05` build target with the matching V0.05 stock file and loader patch. The V0.04 loader is incompatible. A CHIRP backup covers channels and settings only. If the radio fails before it can enter update mode, the programming cable cannot restore it. Review [backup options](../docs/DUMP.md) and [hardware recovery](../docs/TESTING.md) before testing.
 

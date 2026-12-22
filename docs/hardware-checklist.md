@@ -1,21 +1,28 @@
-# To test on a radio
+# DitOS hardware checklist
 
-What is written but nobody has tried on a radio yet, as of 2026-11-30. Tick a box when it works; write what happened next to it when it doesn't. How to flash, and the risks: [docs/TESTING.md](TESTING.md).
+Record the build and radio revision with each result. Read the [testing guide](TESTING.md) first. See the [DitOS roadmap](DITOS-ROADMAP.md) for release criteria.
 
-Transmit tests: into a dummy load or on a band you may use, lowest power.
+## Verified on one 5RMINI NRFB, hardware V1.7, stock V0.05
 
-## Local Rust prototype, hardware checks pending
+- [x] rust07 booted. Ten quiet Home samples per build averaged 79.3% in rust06 and 26.0% in rust07, including waits.
+- [x] Read back Smart Scan on tap, Spectrum Scan on double-tap and Monitor on hold. Other button assignments were unchanged.
+- [x] Cable taps started both scans. Twelve samples showed twelve different memory positions in Smart Scan and twelve distinct frames in Spectrum Scan. Exit restored the original tuning in both. Spectrum missed one 70 ms cable Exit and accepted a 440 ms retry.
 
-- [ ] On rust05, compare USB CPU and tick readings on quiet Home, Quick Menu, Smart Scan and Task Manager. Check that the RUNNING page updates changed rows and repaints on reentry.
-- [ ] On single-channel Home, verify key input and the start and end of reception appear immediately. Repeat with dual watch enabled.
+## Pending on rust08
 
-- [ ] Verify Quick Menu navigation, the 60-second menu timeout and return to All Settings.
-- [ ] Compare Smart Scan with sequential scanning using known activity, a zone and a temporary skip.
-- [ ] Smart Scan noise filter. Check three brief openings, a clean carrier, sustained static and 30 seconds of weak and strong speech in TIME and CARRIER modes, 60-second recovery and immediate recovery with 1.
-- [ ] On each receiver revision check that 0x6F varies with received FM audio. Compare 0x65 with 0x4F during speech and static. Verify unavailable readings leave the channel eligible.
-- [ ] Compare two active channels with different call counts. Verify the 12-second reply window, ordinary scan coverage, expiry and clearing Activity.
-- [ ] Spectrum Scan. Confirm the selected limits, including a final partial step. Check a false peak stays muted, an FM and an airband signal play, the sweep resumes after silence and the last eight distinct signals stay marked. Try skip, restore, hold and Exit during reception.
-- [ ] Check spectrum peak position, sweep speed and receiver recovery after Exit. Compare the signal graph with known input levels. Check key response while drawing.
+- [ ] Confirm the build ID, saved channels, side button assignments, display fade and 60-second menu timeout after a restart.
+- [ ] Check all four LCD edges in Quick Menu, Settings, Channels and Details. Compare Home with rust07. Verify physical A/B tap, hold, custom hold, dual watch, zone wrap, cancel, tune and return to the previous VFO.
+- [ ] Try the physical side button three ways. Confirm both scans start and Monitor releases. Repeat short physical and cable Exit presses during waterfall refreshes. Record missed keys and maximum tick times.
+- [ ] Compare Smart Scan and sequential scanning on the same zone. Check a reply within 12 seconds, another after expiry, ordinary coverage and clearing Activity.
+- [ ] In Carrier mode compare three short bursts, an unmodulated carrier, sustained FM static and 30 seconds each of weak and strong speech. Check the 20-second static threshold, 60-second recovery and manual restore with 1. Repeat in Time mode and distinguish normal resume from a noise skip.
+- [ ] Check receiver registers 0x6F, 0x65 and 0x4F during speech and static. Missing readings should leave the channel eligible.
+- [ ] Sweep a known source at both ends and the midpoint of a recorded range. Include a partial final step. Record displayed error in kHz, weakest reliable input in dBm and seconds per full pass without a signal. Check muted false peaks, FM and airband reception, half-second resume, eight distinct markers, skip, restore, hold and Exit.
+- [ ] Compare the signal graph with known input levels and verify receiver recovery after Exit.
+- [ ] Use the [battery logger](../rust/README.md#battery-log) for separate quiet Home, Smart Scan and Spectrum Scan runs. Start each with the same fully charged pack. Keep volume, backlight, traffic and cable sampling interval fixed. Disconnect charging power. Record elapsed time to the same low-battery indication, voltage and any gaps. Repeat before reporting a runtime difference.
+
+## Upstream C firmware checklist
+
+The following entries describe upstream testing. They do not establish DitOS hardware support.
 
 ## 1. First: the new start-up (do this before anything else)
 

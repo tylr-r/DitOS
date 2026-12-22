@@ -1,5 +1,7 @@
 # Road map to a working C firmware
 
+For the Rust fork, see the [DitOS roadmap](DITOS-ROADMAP.md).
+
 What is done, what has been tried on a radio, and what is left (release 1.0.26).
 
 Beyond stock: every feature of the UV-K5 / UV-K1 custom firmware (F4HWN Fusion), with our status and a suggested

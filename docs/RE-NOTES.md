@@ -1,5 +1,14 @@
 # Reverse-engineering notes (stock v0.27, `app.bin` at 0x01E00100)
 
+## DitOS scan input on NRFB V0.05
+
+On rust07, a 70 ms cable Exit failed to close Spectrum Scan. The monitor
+reported a 144 ms tick. A 440 ms Exit restored the original tuning. This
+test used virtual key events and tells us nothing about physical debounce.
+The virtual key queue could spend the entire press on the tick preceding
+the event. In rust08 the first sample starts the interval. The host test
+covers consecutive 70 ms presses with 2 ms and 144 ms ticks.
+
 ## DitOS CPU measurements (2026-12-21)
 
 On the NRFB V0.05 test radio running rust04, the RUNNING page showed 97% after
