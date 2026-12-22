@@ -222,6 +222,9 @@ try {
     await key('EXIT');
     const restored = await snapshot();
     assert.ok(!restored.band.mode && !restored.band.listening && restored.freq === 14652000);
+    const measured = await link.cmd('sweep');
+    assert.match(measured[0], /^sweep ms [1-9]\d* probes [1-9]\d* rechecks \d+ candidates [1-9]\d*$/);
+    assert.deepEqual(await link.cmd('sweep'), measured);
     console.log('Spectrum scan, probe audio, resume, marker and restore passed.');
     await key('EXIT'); // return to Home before a USB write
     const before = await externalFlash();

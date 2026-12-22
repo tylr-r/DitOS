@@ -9,6 +9,8 @@
 #endif
 #ifdef DITOS_BANDS
 #include "plan.h"
+#include "band.h"
+#include "app/apps.h"
 #endif
 #include "app/updater.h"
 #include "app/remset.h"
@@ -189,6 +191,15 @@ static bool run(const char *s)
 	(void)v;                             /* only the DEBUGGING writes use it */
 
 #ifdef DITOS_BANDS
+	if (is(s, "sweep")) {
+		SweepStats stats = BAND_Stats();
+		o = APPS_PutInt(put(b, "@sweep ms "), stats.ms);
+		o = APPS_PutInt(put(o, " probes "), stats.probes);
+		o = APPS_PutInt(put(o, " rechecks "), stats.rechecks);
+		*APPS_PutInt(put(o, " candidates "), stats.candidates) = 0;
+		MON_Line(b);
+		return true;
+	}
 	if (is(s, "bands")) {
 		s_why = plan_command(after(s), put(b, "@bands "));
 		if (!s_why) MON_Line(b);

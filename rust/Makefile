@@ -16,12 +16,12 @@ include Makefile
 
 # The linked regions include alignment and the keep area reserved by firmware.ld.
 LDFLAGS += --print-memory-usage
-FW_SHOW := rust09
+FW_SHOW := rust10
 # A tag, distance and hash can overflow the 40-byte build field with -dirty.
 ifneq ($(findstring -dirty,$(FW_BUILD)),)
 FW_BUILD := $(shell git rev-parse --short=7 HEAD)-dirty$(if $(CFG_HEX),-c$(CFG_HEX))
 endif
-FW_BUILD := $(FW_BUILD)-r09
+FW_BUILD := $(FW_BUILD)-r10
 $(BUILD)/src/main.o $(BUILD)/src/app/app.o $(BUILD)/src/app/program.o: rust/Makefile
 $(BUILD)/src/main.o $(BUILD)/src/app/app.o $(BUILD)/src/app/program.o: CFLAGS += -DDITOS_IDLE_MS=10
 $(BUILD)/src/app/version.o $(BUILD)/src/radio/txlock.o: rust/Makefile
@@ -99,6 +99,10 @@ sizes: all nrfb
 
 sim: all
 	$(PYTHON) emu/ui_sim.py --dir $(BUILD) --isa $(ISA) --tools $(TOOLCHAIN) $(SIM_ARGS)
+
+.PHONY: sweep-check
+sweep-check: all $(PREVIEW)/demo.bin
+	$(PYTHON) -B rust/sweep_emu.py $(BUILD) $(ISA) $(TOOLCHAIN) $(PREVIEW)/demo.bin
 
 .PHONY: idle-check
 idle-check: all $(PREVIEW)/demo.bin

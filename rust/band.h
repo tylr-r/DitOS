@@ -4,6 +4,8 @@
 #include <stdbool.h>
 
 /* Local spectrum app and the foreground scanner share the same filters. */
+typedef struct { uint32_t ms, probes, rechecks, candidates; } SweepStats;
+SweepStats BAND_Stats(void);
 bool BAND_Active(void);
 void BAND_StartScan(void);  /* once the spectrum app owns the probe */
 bool BAND_Limits(uint32_t *lo, uint32_t *hi);

@@ -59,12 +59,28 @@ fn heat(raw: u8) -> u16 {
     COLORS.get(level(raw, 11) as usize).copied().unwrap_or(0)
 }
 
+// Each sample spans three columns. Only the middle pixel can carry a vertical guide.
+fn trace_row(line: &[u8; BINS], focus: usize, y: usize, row: &mut [[u16; 3]; BINS]) {
+    for (col, pixels) in row.iter_mut().enumerate() {
+        let raw = line.get(col).copied().unwrap_or(0);
+        let top = 36 - level(raw, 35) as usize;
+        let base = if y == top { 0xffcd }
+            else if y > top { if col == focus { 0x67bb } else { 0x0499 } }
+            else if y % 12 == 0 { 0x2126 } else { 0x0842 };
+        pixels[0] = base;
+        pixels[1] = if y < top && col == focus { 0x67bb }
+            else if y < top && col % 10 == 0 { 0x2126 } else { base };
+        pixels[2] = base;
+    }
+}
+
 #[cfg(not(any(test, scan_test)))]
 mod lcd {
     use super::*;
     unsafe extern "C" {
         fn ST7735S_SetWindow(x: u8, y: u8, w: u8, h: u8);
         fn ST7735S_PushPixel(color: u16);
+        fn ST7735S_PushRow(colors: *const u16, width: u8);
         fn ST7735S_End();
     }
 
@@ -91,27 +107,35 @@ mod lcd {
         let focus = if trace.is_null() { 20 } else { 40 };
         // Manual refresh draws the entire plot. During a sweep, draw at
         // most eight scanlines before returning to the receiver and keypad.
+        let mut pixels = [[0; 3]; BINS];
+        let width = (BINS * 3) as u8;
+        // SAFETY: PushRow copies exactly width colors before returning.
         if trace.is_null() || stripe < 5 {
             let top = stripe * 8;
             let height = if trace.is_null() { 37 } else { (37 - top).min(8) };
-            plot(27 + top, 123, height, |x, row| {
-                let y = top as usize + row;
-                let col = x / 3;
-                let raw = line.get(col).copied().unwrap_or(0);
-                let high = level(raw, 35) as usize;
-                if y == 36 - high { 0xffcd }
-                else if y > 36 - high { if col == focus { 0x67bb } else { 0x0499 } }
-                else if x == 3 * focus + 1 { 0x67bb }
-                else if y % 12 == 0 || x % 30 == 1 { 0x2126 }
-                else { 0x0842 }
-            });
+            unsafe { ST7735S_SetWindow(2, 27 + top, width, height) };
+            for y in top..top + height {
+                trace_row(line, focus, y as usize, &mut pixels);
+                unsafe { ST7735S_PushRow(pixels.as_ptr().cast(), width) };
+            }
+            unsafe { ST7735S_End() };
         }
         if trace.is_null() || (5..9).contains(&stripe) {
             let top = stripe.saturating_sub(5) * 8;
-            plot(67 + top, 123, if trace.is_null() { 32 } else { 8 }, |x, y| {
-                let row = (newest as usize + (top as usize + y)/2) & 15;
-                heat(data[row].get(x/3).copied().unwrap_or(0))
-            });
+            let height = if trace.is_null() { 32 } else { 8 };
+            unsafe { ST7735S_SetWindow(2, 67 + top, width, height) };
+            for y in 0..height / 2 {
+                let row = (newest as usize + (top / 2 + y) as usize) & 15;
+                for (col, triple) in pixels.iter_mut().enumerate() {
+                    *triple = [heat(data[row].get(col).copied().unwrap_or(0)); 3];
+                }
+                // Each history row is two pixels tall.
+                unsafe {
+                    ST7735S_PushRow(pixels.as_ptr().cast(), width);
+                    ST7735S_PushRow(pixels.as_ptr().cast(), width);
+                }
+            }
+            unsafe { ST7735S_End() };
         }
     }
 
@@ -134,6 +158,25 @@ mod lcd {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn trace_pixels_match_original() {
+        for raw in 0..=255 {
+            for focus in [20, 40] {
+                let mut row = [[0; 3]; BINS];
+                for y in 0..37 {
+                    trace_row(&[raw; BINS], focus, y, &mut row);
+                    let top = 36 - level(raw, 35) as usize;
+                    for (x,&pixel) in row.iter().flatten().enumerate() {
+                        let expected = if y == top { 0xffcd }
+                            else if y > top { if x/3 == focus { 0x67bb } else { 0x0499 } }
+                            else if x == 3 * focus + 1 { 0x67bb }
+                            else if y % 12 == 0 || x % 30 == 1 { 0x2126 } else { 0x0842 };
+                        assert_eq!(pixel, expected);
+                    }
+                }
+            }
+        }
+    }
     #[test]
     fn bounds() {
         assert_eq!(sweep_frequency(1_800_000, 19, 500), 0);

@@ -212,6 +212,27 @@ void ST7735S_PushPixel(uint16_t color)
 		flush();
 }
 
+/* Copy a whole row into the free DMA buffer. A uint8_t width always fits
+ * after flushing. The caller can reuse its row as soon as we return. */
+void ST7735S_PushRow(const uint16_t *colors, uint8_t width)
+{
+	_Static_assert(BUF_LEN >= 2u * 255u, "row must fit a DMA buffer");
+#if MON_ENABLE
+	if (gPicOn) {
+		for (unsigned i = 0; i < width; i++) ST7735S_PushPixel(colors[i]);
+		return;
+	}
+#endif
+	if (s_n + 2u * width > BUF_LEN) flush();
+	uint8_t *b = s_buf[s_cur] + s_n;
+	for (unsigned i = 0; i < width; i++) {
+		*b++ = (uint8_t)(colors[i] >> 8);
+		*b++ = (uint8_t)colors[i];
+	}
+	s_n += 2u * width;
+	if (s_n == BUF_LEN) flush();
+}
+
 void ST7735S_End(void)
 {
 	drain();

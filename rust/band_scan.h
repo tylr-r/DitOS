@@ -18,6 +18,17 @@ static uint8_t current_band;
 #include "ui/textentry.h"
 enum { FROM = 1, TO, PICKER, RENAME };
 
+static SweepStats stats;
+static uint32_t started_ms;
+
+/* Read from the foreground monitor only. Include holds and real reception
+ * in session time. The last sample remains available after leaving Spectrum. */
+SweepStats BAND_Stats(void)
+{
+	if (band_state) stats.ms = gAppsUptimeMs - started_ms;
+	return stats;
+}
+
 bool BAND_Active(void) { return band_state || band_edit; }
 
 static void default_limits(void)
@@ -31,6 +42,7 @@ static void default_limits(void)
 
 static void release_band(void)
 {
+	(void)BAND_Stats();
 	if (RADIO_ProbeListening()) RADIO_ProbeListen(0);
 	BAND_Release();
 	band_state = band_edit = stripes_left = 0;
@@ -69,6 +81,8 @@ static void begin_sweep(bool use_plan)
 	band_lo = sweep.ranges[current_band].lo;
 	band_hi = sweep.ranges[current_band].hi;
 	if (multi) zoom = plan.step[current_band];
+	stats = (SweepStats){0};
+	started_ms = gAppsUptimeMs;
 	band_cursor = band_lo;
 	band_state = SWEEP;
 	last = gAppsUptimeMs - 120u;
@@ -150,6 +164,9 @@ static void scan_step(void)
 			if (BAND_Blocked(f)) continue;
 			uint16_t level = RADIO_ProbeRssi(f, 3200);
 			bool hit = RADIO_ProbeCandidate(f, level);
+			stats.probes++;
+			if (revisit) stats.rechecks++;
+			if (hit) stats.candidates++;
 			/* A quiet priority probe must not jump the trace to a different band. */
 			if (revisit && !hit) continue;
 			if (idx != current_band) {
