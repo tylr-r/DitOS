@@ -170,13 +170,15 @@ The monitor requests `!state` once a second. Press Ctrl+C to stop or add `--coun
 
 ## Sweep timing
 
-Start Spectrum Scan on rust10, let it run, then stop with **2**. The last session remains readable until the next sweep or restart. With the cable connected, run the following from the project folder, using your own port.
+Start Spectrum Scan on rust10 or later, let it run, then stop with **2**. The last session remains readable until the next sweep or restart. With the cable connected, run the following from the project folder, using your own port.
 
 ```sh
 python3 tools/radiomon.py sweep --port /dev/cu.usbserial-20130
 ```
 
 The rate counts ordinary frequency checks per second. The elapsed time includes rechecks, listening and manual pauses. Candidate peaks include signals that fail the muted check. For a quiet comparison, use the same profile, step sizes and display settings, avoid holds and look for zero candidate peaks. Reading after stopping keeps cable traffic out of the timed sweep. Add `--count 10` for ten live samples a second apart.
+
+On rust11 or later, add `--timing` to see the average time per loop spent scanning and drawing, plus the longest observed loop. The scan time includes receiver settling and signal checks. Other tasks, including keypad polling, also contribute to the loop duration. With two frequency checks per loop, a sweep needs an average loop time of 20 ms or less to reach 100 checks per second.
 
 ## Battery log
 
@@ -218,7 +220,7 @@ Use `rust/Makefile` for DitOS. The top-level Makefile builds the original C inte
 | Command | Result |
 | --- | --- |
 | `make -f rust/Makefile preview` | Runs the Rust tests, Smart Scan rotation tests and C screen and keypad checks. Writes `build/rust-ui/home.png`, the other home screen examples and `build/rust-ui/activity.png`. |
-| `make -f rust/Makefile sweep-check` | Counts emulated instructions over 256 probes and checks the 3.2 ms receiver wait, frequency order and display strips. |
+| `make -f rust/Makefile sweep-check` | Measures LCD writes with constant and varying signal strength. Checks frequency order, the 3.2 ms receiver wait and keypad polling over 256 probes. |
 | `make -f rust/Makefile scan-check` | Simulates a 30-second variable signal, reply priority, sustained static and manual restore in Carrier mode. |
 | `make -f rust/Makefile smoke` | Checks channel browsing, details, battery telemetry, name and frequency on the NRF emulator, switches channels and watch modes, opens the Quick Menu and both plots, checks the scan shortcuts, then tests the HEARD controls on a blank boot. |
 | `make -f rust/Makefile -j6 sizes` | Links the NRF and NRFB images in `build/rust-fw/` and reports sizes. |

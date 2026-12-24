@@ -12,7 +12,10 @@ import sys
 sys.path.insert(0, str(Path('emu').resolve()))
 import boot_chain as boot
 
-fw, isa, tools, demo = sys.argv[1:]
+fw, isa, tools, demo = sys.argv[1:5]
+# Replay a varying noise floor at a fixed input rate. This measures LCD
+# traffic at 100 samples/s, not the speed of a physical receiver.
+traffic = sys.argv[5:] == ['--traffic']
 sym = boot.symbols(str(Path(tools) / 'llvm-nm'), str(Path(fw) / 'firmware.elf'))
 events = deque([(3800, '!key MENU 70'), (4300, '!key 3 70'), (4900, '!key 2 70')])
 now = 0
@@ -20,6 +23,8 @@ probes = []
 frames = []
 work = []
 ticks = []
+polls = []
+pixels = []
 run = boot.E.Machine.run
 
 
@@ -29,6 +34,30 @@ class Feed:
 
 
 def instrument(m, limit):
+    if traffic:
+        read = m.observe[sym['BK4819_ReadRegister']]
+
+        def noise(c):
+            register = c.R[0]
+            read(c)
+            if register == 0x67 and probes:
+                n = len(probes)
+                c.R[0] = 56 + ((n * 31) ^ (n // 3)) % 18
+
+        m.observe[sym['BK4819_ReadRegister']] = noise
+
+    keyboard = m.observe[sym['KEYBOARD_Poll']]
+
+    def poll(c):
+        polls.append(len(probes))
+        keyboard(c)
+
+    def window(c):
+        if probes:
+            pixels.append((len(probes), c.R[2] * c.R[3]))
+
+    m.observe[sym['KEYBOARD_Poll']] = poll
+    m.observe[sym['ST7735S_SetWindow']] = window
     tick = m.observe[sym['APP_Tick']]
     started = False
 
@@ -44,6 +73,8 @@ def instrument(m, limit):
     def settle(c):
         global now
         now += c.R[0]
+        if traffic and probes:
+            now += 6800  # Pad the 3200 us receiver wait to one sample every 10 ms.
         c.pc = c.rets
 
     def at_tick(c):
@@ -87,6 +118,12 @@ with redirect_stdout(log):
 assert probes == [(14400000 + 500*i, 3200) for i in range(259)], (len(probes), log.getvalue()[-250:])
 assert len(frames) >= 9 and all(stripe == i % 9 for i, (_, stripe) in enumerate(frames)), frames
 assert len(ticks) == 129, len(ticks)
+assert polls and max(b-a for a, b in zip(polls, polls[1:] + [len(probes)])) <= 2
+# Exclude the initial frame. A steady input should not repaint the whole graph.
+steady = sum(area for n, area in pixels if n > 20)
+if not traffic:
+    assert 0 < steady < 123 * 69, steady
+print('Varying RSSI:' if traffic else 'Steady RSSI:', steady, 'pixels, at most two probes between key polls')
 # Start at the third probe to exclude initial frame setup.
 print('256 probes, 3200 us each,', len(frames), 'strips,', work[-1] - work[2], 'emulated instructions')
 print('Frame starts at probes', [n for n, stripe in frames if stripe == 0])

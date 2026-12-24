@@ -8,7 +8,7 @@ from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from radiomon import battery_sample, sweep_sample
+from radiomon import battery_sample, sweep_sample, sweep_timing
 
 
 class RemoteTests(unittest.TestCase):
@@ -23,6 +23,20 @@ class RemoteTests(unittest.TestCase):
             port.readline.side_effect = [reply, b'@ok']
             with self.assertRaises(RuntimeError):
                 sweep_sample(port)
+
+    def test_sweep_timing(self):
+        port = Mock()
+        port.readline.side_effect = [b'@sweeptime ticks 10 scan_ms 154 draw_ms 26 max_tick_ms 31', b'@ok']
+        result = sweep_timing(port)
+        self.assertIn('scan 15.40 ms/loop', result)
+        self.assertIn('display 2.60 ms/loop', result)
+        self.assertIn('longest loop 31 ms', result)
+        port.write.assert_called_once_with(b'!sweeptime\r\n')
+        port.readline.side_effect = [b'@sweeptime ticks 0 scan_ms 0 draw_ms 0 max_tick_ms 0', b'@ok']
+        self.assertIn('Waiting', sweep_timing(port))
+        port.readline.side_effect = [b'@err']
+        with self.assertRaisesRegex(RuntimeError, 'rust11'):
+            sweep_timing(port)
 
     def test_battery(self):
         port = Mock()

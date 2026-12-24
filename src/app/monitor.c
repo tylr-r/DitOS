@@ -191,6 +191,15 @@ static bool run(const char *s)
 	(void)v;                             /* only the DEBUGGING writes use it */
 
 #ifdef DITOS_BANDS
+	if (is(s, "sweeptime")) {
+		SweepTiming t = BAND_Timing();
+		o = APPS_PutInt(put(b, "@sweeptime ticks "), t.ticks);
+		o = APPS_PutInt(put(o, " scan_ms "), t.scan_ms);
+		o = APPS_PutInt(put(o, " draw_ms "), t.draw_ms);
+		*APPS_PutInt(put(o, " max_tick_ms "), t.max_tick_ms) = 0;
+		MON_Line(b);
+		return true;
+	}
 	if (is(s, "sweep")) {
 		SweepStats stats = BAND_Stats();
 		o = APPS_PutInt(put(b, "@sweep ms "), stats.ms);

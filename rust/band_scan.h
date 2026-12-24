@@ -2,6 +2,7 @@
 #include "band.h"
 #include "app/app.h"
 #include "driver/bk4819.h"
+#include "driver/system.h"
 
 enum { MANUAL, SWEEP, CHECK, LISTEN, TAIL };
 static uint8_t band_state, band_edit;
@@ -19,6 +20,13 @@ static uint8_t current_band;
 enum { FROM = 1, TO, PICKER, RENAME, PROFILES_LIST, PROFILE_NAME, PROFILE_DELETE };
 
 static SweepStats stats;
+static SweepTiming timing;
+static PlotCache plot;
+static bool marks_changed;
+static uint8_t shown_state, cursor_x;
+static uint16_t shown_level;
+
+SweepTiming BAND_Timing(void) { return timing; }
 static uint32_t started_ms;
 
 /* Read from the foreground monitor only. Include holds and real reception
@@ -82,10 +90,10 @@ static void begin_sweep(bool use_plan)
 	band_hi = sweep.ranges[current_band].hi;
 	if (multi) zoom = plan.step[current_band];
 	stats = (SweepStats){0};
+	timing = (SweepTiming){0};
 	started_ms = gAppsUptimeMs;
 	band_cursor = band_lo;
 	band_state = SWEEP;
-	last = gAppsUptimeMs - 120u;
 }
 
 void BAND_StartScan(void) { begin_sweep(true); }
@@ -108,37 +116,62 @@ static void remember(uint32_t f)
 	while (i < 7 && band_marks[i] != f) i++;
 	for (; i; i--) band_marks[i] = band_marks[i-1];
 	band_marks[0] = f;
+	marks_changed = true;
 }
 
+/* Update the moving display about three times a second. Show receive
+ * and hold transitions immediately, regardless of the frame interval. */
 static void scan_draw(bool full)
 {
 	char b[12];
-	/* Do not repaint the entire waterfall while parked on one signal. */
-	if (!full && !redraw && band_state == LISTEN && elapsed >= 750u) {
-		dbm(latest, 78, 104);
-		last = gAppsUptimeMs;
-		return;
-	}
-	if (full || redraw) {
+	bool clear = full || redraw;
+	uint8_t state = band_state == CHECK ? SWEEP : band_state;
+	bool changed = clear || state != shown_state;
+	bool moving = !frozen && state == SWEEP;
+	bool sample = changed || (moving && !stripes_left && gAppsUptimeMs - last >= 300u);
+
+	if (clear) {
 		frame(multi ? plan_name(&plan, current_band) : "RANGE", "2 STOP      3 BANDS");
 		UI_PrintString("MHZ", 68, 16, COLOR_DIM, COLOR_BG, 1);
+		uint8_t x = UI_PrintString(step_labels[zoom], 5, 104, COLOR_DIM, COLOR_BG, 1);
+		UI_PrintString(" KHZ", x, 104, COLOR_DIM, COLOR_BG, 1);
+		for (unsigned y = 0; y < ROWS; y++)
+			for (unsigned i = 0; i < sizeof plot.history[y]; i++) plot.history[y][i] = 255;
+		plot.valid = 0;
+		stripes_left = 0;
 	}
-	UI_PrintPadded(UI_FormatFreq(b, band_cursor), 5, 16, COLOR_TEXT, COLOR_BG, 10);
-	UI_PrintPadded(band_state == LISTEN ? "RX" : band_state == TAIL ? "WAIT" : frozen ? "HOLD" : "SCAN",
-	               96, 16, band_state == LISTEN ? COLOR_RX : INK, COLOR_BG, 4);
-	for (unsigned i = 0; i < BINS; i++) trace[i] = samples.band.next[i];
-	plot_head = head;
-	stripes_left = 9;
-	ST7735S_FillRect(2, 64, 123, 3, COLOR_BG);
-	for (unsigned i = 0; i < 8 && band_marks[i]; i++)
-		if (band_marks[i] >= band_lo && band_marks[i] <= band_hi)
-			ST7735S_FillRect(2 + 3 * column(band_marks[i]), 64, 3, 3, COLOR_WARN);
-	ST7735S_FillRect(2, 99, 123, 3, COLOR_BG);
-	ST7735S_FillRect(2 + 3 * column(band_cursor), 99, 3, 3, INK);
-	uint8_t x = UI_PrintString(step_labels[zoom], 5, 104, COLOR_DIM, COLOR_BG, 1);
-	UI_PrintString(" KHZ", x, 104, COLOR_DIM, COLOR_BG, 1);
-	dbm(latest, 78, 104);
-	last = gAppsUptimeMs;
+	if (changed) {
+		UI_PrintPadded(state == LISTEN ? "RX" : state == TAIL ? "WAIT" : frozen ? "HOLD" : "SCAN",
+		               96, 16, state == LISTEN ? COLOR_RX : INK, COLOR_BG, 4);
+		shown_state = state;
+	}
+	if (clear || marks_changed) {
+		if (!clear) ST7735S_FillRect(2, 64, 123, 3, COLOR_BG);
+		for (unsigned i = 0; i < 8 && band_marks[i]; i++)
+			if (band_marks[i] >= band_lo && band_marks[i] <= band_hi)
+				ST7735S_FillRect(2 + 3 * column(band_marks[i]), 64, 3, 3, COLOR_WARN);
+		marks_changed = false;
+	}
+	if (sample || (state == LISTEN && gAppsUptimeMs - last >= 120u)) {
+		if (clear || shown_level != latest / 2u) dbm(latest, 78, 104);
+		shown_level = latest / 2u;
+		last = gAppsUptimeMs;
+	}
+	if (sample) {
+		UI_PrintPadded(UI_FormatFreq(b, band_cursor), 5, 16, COLOR_TEXT, COLOR_BG, 10);
+		uint8_t x = 2 + 3 * column(band_cursor);
+		if (!clear && x != cursor_x) ST7735S_FillRect(cursor_x, 99, 3, 3, COLOR_BG);
+		if (clear || x != cursor_x) ST7735S_FillRect(x, 99, 3, 3, INK);
+		cursor_x = x;
+		/* A receive transition can interrupt a partially painted trace. */
+		if (stripes_left && stripes_left < 5) plot.valid = 0;
+		for (unsigned i = 0; i < BINS; i++) trace[i] = samples.band.next[i];
+		plot_head = head;
+		stripes_left = 9;
+	} else if (stripes_left) {
+		waterfall(samples.band.row[0], plot_head, trace, 9 - stripes_left, &plot);
+		stripes_left--;
+	}
 }
 
 static void resume_band(void)
@@ -214,7 +247,6 @@ static void scan_step(void)
 		RADIO_ProbeUnmute(band_cursor);
 		band_state = LISTEN;
 		elapsed = 0;
-		last = gAppsUptimeMs - 120u;
 	}
 	latest = RADIO_ProbeLevel();
 	if (BAND_Signal(band_cursor, open)) {
@@ -223,6 +255,7 @@ static void scan_step(void)
 				if (band_marks[i] == band_cursor) {
 					for (; i < 7; i++) band_marks[i] = band_marks[i+1];
 					band_marks[7] = 0;
+					marks_changed = true;
 				}
 		}
 		resume_band();
@@ -232,6 +265,5 @@ static void scan_step(void)
 		elapsed = 0;
 	} else if (elapsed >= 500u && band_marks[0] != band_cursor) {
 		remember(band_cursor);
-		last = gAppsUptimeMs - 120u;
 	}
 }

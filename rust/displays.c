@@ -8,13 +8,18 @@
 #include "ui/theme.h"
 
 extern uint32_t sweep_frequency(uint32_t center, uint8_t bin, uint32_t step);
-extern void waterfall(const uint8_t *rows, uint8_t newest, const uint8_t *trace, uint8_t stripe);
 extern void strength_graph(const uint8_t *samples);
 
 #include "menu_style.h"
 #include "plan.h"
 #define INK menu_focus()
 enum { BINS = 41, ROWS = 16, SAMPLES = 60 };
+/* Layout shared with PlotCache in instruments.rs. */
+typedef struct {
+	uint8_t trace[BINS], history[ROWS][(BINS + 1) / 2], lo, hi, valid;
+} PlotCache;
+extern void waterfall(const uint8_t *rows, uint8_t newest, const uint8_t *trace, uint8_t stripe, PlotCache *cache);
+
 static union {
 	struct { uint8_t row[ROWS][BINS], next[BINS]; } band;
 	uint8_t graph[SAMPLES];
@@ -115,13 +120,14 @@ static AppsResult_t spectrum_tick(bool full)
 		return APPS_STAY;
 	}
 	if (band_state) {
+		if (timing.ticks && APP_TICK_MS > timing.max_tick_ms) timing.max_tick_ms = APP_TICK_MS;
+		timing.ticks++;
+		uint32_t start = SYSTEM_Ms();
 		if (RADIO_Probing()) scan_step();
-		if (full || redraw || (!stripes_left && gAppsUptimeMs - last >= 120u))
-			scan_draw(full);
-		if (stripes_left) {
-			waterfall(samples.band.row[0], plot_head, trace, 9 - stripes_left);
-			stripes_left--;
-		}
+		uint32_t draw = SYSTEM_Ms();
+		scan_draw(full);
+		timing.scan_ms += draw - start;
+		timing.draw_ms += SYSTEM_Ms() - draw;
 		return APPS_STAY;
 	}
 	if (full || redraw) {
@@ -130,7 +136,7 @@ static AppsResult_t spectrum_tick(bool full)
 		UI_PrintString("MHZ", 60, 16, COLOR_DIM, COLOR_BG, 1);
 		UI_PrintString(spans[zoom], 98, 16, COLOR_INFO, COLOR_BG, 1);
 		UI_PrintString("CENTER", 2, 103, COLOR_DIM, COLOR_BG, 1);
-		waterfall(samples.band.row[0], head, 0, 0);
+		waterfall(samples.band.row[0], head, 0, 0, 0);
 		dbm(latest, 78, 103);
 	}
 	if (frozen || !RADIO_Probing()) return APPS_STAY;
@@ -146,7 +152,7 @@ static AppsResult_t spectrum_tick(bool full)
 			for (unsigned j = 0; j < BINS; j++)
 				samples.band.row[head][j] = samples.band.next[j];
 			bin = 0;
-			waterfall(samples.band.row[0], head, 0, 0);
+			waterfall(samples.band.row[0], head, 0, 0, 0);
 			dbm(latest, 78, 103);
 			break;
 		}

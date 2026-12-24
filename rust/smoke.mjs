@@ -207,6 +207,13 @@ try {
     await key('4'); // one-off range, independent of the saved bands
     await key('MENU');
     await key('MENU');
+    await key('MENU', 70);
+    assert.ok((await text()).includes('HOLD'));
+    const held = (await snapshot()).band.cursor;
+    await wait(400);
+    assert.equal((await snapshot()).band.cursor, held);
+    await key('MENU', 70);
+    assert.ok((await text()).includes('SCAN'));
     const sweeping = (await snapshot()).band;
     assert.ok(sweeping.mode && sweeping.cursor >= sweeping.lo && sweeping.cursor <= sweeping.hi);
     proc.stdin.write('RX 14652000 0 voice\n');
@@ -222,6 +229,9 @@ try {
     await key('EXIT');
     const restored = await snapshot();
     assert.ok(!restored.band.mode && !restored.band.listening && restored.freq === 14652000);
+    const timing = await link.cmd('sweeptime');
+    assert.match(timing[0], /^sweeptime ticks [1-9]\d* scan_ms \d+ draw_ms \d+ max_tick_ms [1-9]\d*$/);
+    assert.deepEqual(await link.cmd('sweeptime'), timing);
     const measured = await link.cmd('sweep');
     assert.match(measured[0], /^sweep ms [1-9]\d* probes [1-9]\d* rechecks \d+ candidates [1-9]\d*$/);
     assert.deepEqual(await link.cmd('sweep'), measured);
