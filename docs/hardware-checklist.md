@@ -2,6 +2,14 @@
 
 Record the build and radio revision with each result. Read the [testing guide](TESTING.md) first. See the [DitOS roadmap](DITOS-ROADMAP.md) for release criteria.
 
+## Before flashing
+
+Check the label on the radio and the hardware and firmware versions in **Radio Info**. The [rust07 build](https://github.com/tylr-r/DitOS/tree/ditos-rust07) ran on a **5RMINI NRFB** with hardware **V1.7** and factory firmware **V0.05**. That model needs the V0.05 loader. NRF and NRFB V0.04 images are incompatible. The upstream web flasher builds Open UV-5R Mini. Use the DitOS build instructions below for this fork.
+
+Review the [DitOS build instructions](../rust/README.md#checks), [backup options](DUMP.md) and [recovery guide](TESTING.md). A CHIRP backup covers channels and settings only. If the radio can’t enter update mode after a failed flash, the programming cable alone can’t restore it.
+
+DitOS omits broadcast FM to free memory. Two-way FM and narrow FM remain available. Check the [US transmit settings](../rust/README.md#us-transmit-default) for new and saved configurations.
+
 ## Verified on one 5RMINI NRFB, hardware V1.7, stock V0.05
 
 - [x] rust07 booted. With no signal and the home screen open, the radio spent 79.3% of its time in the application loop on rust06 and 26.0% on rust07. Each average includes ten readings and counts hardware waits.

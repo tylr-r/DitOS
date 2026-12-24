@@ -4,23 +4,25 @@ We ran two NRFB firmware builds in the same pi32v2 emulator with the LCD enabled
 
 | Test | Open UV-5R Mini instructions | DitOS instructions | Reduction |
 | --- | ---: | ---: | ---: |
-| Waiting for a signal, 1 second | 2,082,365 | 186,107 | 91.1% |
-| Receiving a transmission, 1 second | 2,165,383 | 938,274 | 56.7% |
-| Scanning saved channels, 400 checks | 2,180,192 | 2,150,628 | 1.4% |
+| Standby, 1 second | 2,082,365 | 186,107 | 91.1% |
+| Receiving, 1 second | 2,165,383 | 938,274 | 56.7% |
+| Channel scanning, 400 checks | 2,180,192 | 2,150,628 | 1.4% |
 
-The charts use the same scale, from zero to 2.2 million CPU instructions. The percentages show how many fewer instructions DitOS used compared with Open UV-5R Mini.
+The [charts in the README](../../README.md#performance) use the same scale, from zero to 2.2 million CPU instructions. The percentages show how many fewer instructions DitOS used compared with Open UV-5R Mini.
 
 ## What we tested
 
 The [test script](../../rust/compare_emu.py) loaded the same [four saved channels](../../rust/demo.py) into both versions and set each radio to display one channel. The emulator accounts for the time the receiver needs to settle after changing frequency. It doesn’t model how long the processor takes to run the code or the display takes to update. We need a real radio to measure scan speed, sensitivity and battery life.
 
-* **Waiting for a signal.** We tuned to 146.520 MHz with no signal present. From 2,002 to 3,002 ms, Open UV-5R Mini ran its main loop 500 times and DitOS ran it 100 times. Both checked the receiver every 10 ms. [Running the loop less often](../../rust/README.md#waiting-for-a-signal) can delay the first response to a keypress by up to 8 ms.
-* **Receiving a transmission.** The emulator supplied a strong signal from 3,200 to 5,200 ms. We measured one second of continuous reception, from 4,002 to 5,002 ms. Both versions ran the main loop 500 times and checked the receiver 100 times.
-* **Scanning saved channels.** At 7,000 ms the script held **#** for 950 ms to start a regular scan. We skipped the first 160 checks, then counted 100 passes through the same four channels. Both versions checked the channels in the same order and waited 3.2 ms at each frequency. This test didn’t use Smart Scan or Spectrum Scan.
+* **Standby.** We tuned to 146.520 MHz with no signal present. From 2,002 to 3,002 ms, Open UV-5R Mini ran its main loop 500 times and DitOS ran it 100 times. Both checked the receiver every 10 ms. [Running the loop less often](../../rust/README.md#waiting-for-a-signal) can delay the first response to a keypress by up to 8 ms.
+* **Receiving.** The emulator supplied a strong signal from 3,200 to 5,200 ms. We measured one second of continuous reception, from 4,002 to 5,002 ms. Both versions ran the main loop 500 times and checked the receiver 100 times.
+* **Channel scanning.** At 7,000 ms the script held **#** for 950 ms to start a regular scan. We skipped the first 160 checks, then counted 100 passes through the same four channels. Both versions checked the channels in the same order and waited 3.2 ms at each frequency. We used regular channel scanning because the version of Open UV-5R Mini we tested didn’t have Smart Scan or Spectrum Scan.
+
+To measure elapsed time on a radio running rust10, see [Sweep timing](../../rust/README.md#sweep-timing).
 
 ## Run the comparison
 
-Start at the root of a DitOS checkout with the [Mac toolchain](../../README.md#try-it-without-a-radio) installed and the fork point in your Git history. The following commands build upstream in a temporary directory and compare it with your current checkout. Results can change with the toolchain or firmware revision.
+Start at the root of a DitOS checkout with the [Mac toolchain](../../rust/README.md#run-the-simulator-on-a-mac) installed and the fork point in your Git history. The following commands build upstream in a temporary directory and compare it with your current checkout. Results can change with the toolchain or firmware revision.
 
 ```sh
 upstream=$(mktemp -d)

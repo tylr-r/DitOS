@@ -1,16 +1,39 @@
-# DitOS rust10 for the UV-5R Mini
+# DitOS user guide
 
-After [setup](#fresh-apple-silicon-checkout), double-click **tools/Open Simulator.command** in the project folder. It opens the local demo in your browser. If it starts a server, keep that Terminal window open. Press Ctrl+C in that window to stop it.
+[Simulator](#run-the-simulator-on-a-mac) · [Channel controls](#channel-controls) · [Side button](#side-button) · [Spectrum Scan](#spectrum-scan) · [Smart Scan](#smart-scan) · [Build and test](#checks)
+
+<a id="fresh-apple-silicon-checkout"></a>
+
+## Run the simulator on a Mac
+
+On a Mac with Apple silicon, install the Xcode Command Line Tools, Python 3.10 or later and Node.js. Open Terminal and run the following commands.
+
+```sh
+git clone --branch rust-ui https://github.com/tylr-r/DitOS.git
+cd DitOS
+sh rust/setup-mac.sh
+make -f rust/Makefile demo
+```
+
+The setup script installs [pi32v2 Rust](https://github.com/jvitkauskas/pi32v2-rust/releases/tag/pi32v2-1.100.0-1) and [LLVM](https://github.com/jvitkauskas/pi32v2-llvm/releases/tag/pi32v2-23.1.6-2), the emulator and the JieLi SDK libraries in `build/`. The bundled Rust compiler handles the Mac tests and the radio build.
+
+The simulator opens in your browser. Leave Terminal open while you use it. Press **Ctrl+C** to stop it. To start it again, double-click **tools/Open Simulator.command** in the project folder.
 
 The demo starts on **Pine Ridge, 146.52000 MHz**. Click a channel to tune to it, or choose **Manual tuning**, enter a frequency in MHz and click **Tune**. The four sample channels are fictional and receive-only. No radio is connected.
 
-Click **Simulate signal** for a three-second call. **RX ONLY** means the channel blocks transmission. When the home screen shows one channel, green bars show signal strength. After the signal ends, click **Activity** to see the channel, call length and time since it ended. **Home** returns to the main screen. **Restart** restores the demo and clears the log.
+Click **Simulate signal** for a three-second call. The simulator shows signal strength without playing audio. **RX ONLY** means the channel blocks transmission. When the home screen shows one channel, green bars show signal strength. After the signal ends, click **Activity** to see the channel, call length and time since it ended. **Home** returns to the main screen. **Restart** restores the demo and clears the log.
 
 ## Channel controls
 
-In single view, tap **A/B** to browse the active zone. The dot stays next to the tuned memory. Use the rocker to preview names and frequencies, **Menu** to tune and **Exit** to cancel. An unnamed memory shows its frequency. If you started in manual mode, **V/M** returns to your manual frequency.
+<p>
+  <img src="../docs/ditos/channels.png" width="32%" alt="The cursor previews North Summit while the dot marks Pine Ridge">
+  <img src="../docs/ditos/details.png" width="32%" alt="North Summit receive frequency, tones, mode, squelch and scan membership">
+  <img src="../docs/ditos/quick.png" width="32%" alt="Six numbered Quick Menu rows with squelch set to 3">
+</p>
 
-Hold **A/B** for half a second to inspect the current channel or manual frequency. Details include the saved transmit frequency or RX ONLY, offset, tones, modulation, power, squelch and scan membership or tuning step. Transmit restrictions still apply. To restore Details after assigning another hold action, set **A/B HOLD** to **NONE**. Dual view retains side switching.
+With one channel on the home screen, tap **A/B** to browse the saved channels in the current zone. The dot marks the channel you’re listening to. Use the up and down buttons to highlight another channel. Press **Menu** to switch or **Exit** to cancel. An unnamed memory shows its frequency. If you started in manual mode, **V/M** returns to your manual frequency.
+
+Hold **A/B** for half a second to inspect the current channel or manual frequency. Details include the saved transmit frequency or RX ONLY, offset, tones, modulation, power, squelch and scan membership or tuning step. Transmit restrictions still apply. To restore Details after assigning another hold action, set **A/B HOLD** to **NONE**. When the screen shows two channels, **A/B** switches between them.
 
 In the simulator use **Browse channels** or **Details**, tap or hold the on-screen key, or press **A** or **Shift+A**.
 
@@ -31,11 +54,23 @@ Menu freezes and resumes either plot. Spectrum uses the receiver to sample 41 po
 
 ## Side button
 
-In **Menu → 6 → System → Button Map**, set **= PRESS** to **SMART SCAN** and **= DOUBLE** to **SPECTRUM SCAN**. You can also choose these actions over the cable in DitOS Settings under **Buttons**. These choices are available from `rust02` onward. Updating keeps existing button assignments.
+Open **Menu → 6 → System → Button Map** to change what the button below PTT does. The demo opens Activity on a single tap. To start either scan from the home screen, use these assignments.
 
-From the unlocked home screen, tap once to start or stop Smart Scan. The radio waits 300 ms for a second tap. Double-tap to start a spectrum sweep immediately. Press **Exit** to return to the original frequency. Leave **= HOLD** on **MONITOR** to listen while holding the button.
+| Side button | Setting | Action |
+| --- | --- | --- |
+| Tap | `= PRESS` | Smart Scan |
+| Double-tap | `= DOUBLE` | Spectrum Scan |
+| Hold | `= HOLD` | Monitor |
+
+With the keypad unlocked, tap once to start or stop Smart Scan. The radio waits 300 ms for a second tap. Double-tap to start Spectrum Scan. Press **Exit** to return to the original frequency. Hold the button to listen with the squelch open.
+
+## DitOS Settings
+
+Connect the programming cable and turn the radio on normally. On a Mac, double-click **tools/Open DitOS Settings.command** and choose **Use cable** in Chrome. You can change button assignments, display settings and the startup image without installing new firmware. Firmware updates keep your button assignments.
 
 ## Spectrum Scan
+
+Press **Menu → 3 → 2** to start Spectrum Scan. By default, it covers the 2 m and 70 cm amateur bands and GMRS.
 
 In the simulator, click **Spectrum → Choose bands**. On the radio, open **Menu → 3 → 3**. If a sweep is already running, press **3**. The picker pauses the sweep while you edit.
 
@@ -84,7 +119,9 @@ In the simulator, enter **146.400 to 146.600 MHz** in **5 kHz** steps and click 
 
 ## Smart Scan
 
-Choose **Smart scan** and select a channel under **Send to**. The text below it shows what the scanner learned about that channel. Try these checks in order.
+Press **Menu → 2** to start Smart Scan. Press **Menu** to stay on a channel or **0** to skip it.
+
+In the simulator, choose **Smart scan** and select a channel under **Send to**. The text below it shows what the scanner learned about that channel. Try these checks in order.
 
 1. Choose **Quick burst**. Click **Simulate signal** three times, waiting for each burst to end. Three openings under half a second each, at most ten seconds apart, pause that channel for one minute. Click **Clear skips** or press **1** to restore it immediately. This also clears manual skips.
 2. Choose **3 seconds** and send a call. For 12 seconds after it ends, the scanner can check for a reply after just one regular hop. Try sending another call during that window.
@@ -176,6 +213,8 @@ Each region has its own limit. The two 4 KiB buffers for programming and channel
 
 ## Checks
 
+Use `rust/Makefile` for DitOS. The top-level Makefile builds the original C interface. DitOS uses Rust for the home screen, channel browser and activity log alongside the original C firmware. See [Emulator internals](../docs/EMULATOR.md) and the [original project README](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/cd03b36985d2c42b927f810d2462e8544703b27f/README.md).
+
 | Command | Result |
 | --- | --- |
 | `make -f rust/Makefile preview` | Runs the Rust tests, Smart Scan rotation tests and C screen and keypad checks. Writes `build/rust-ui/home.png`, the other home screen examples and `build/rust-ui/activity.png`. |
@@ -190,7 +229,3 @@ On upstream `cd03b36` with the JieLi libraries, the Activity module uses 1,304 o
 The experimental build displays `rust10`. When the home screen shows one channel and there’s no signal, DitOS can wait up to 250 ms between redraws. The display updates immediately when you press a key or the radio starts or stops receiving or transmitting. During reception the meter refreshes at up to 20 Hz. The receiver tick remains 10 ms and the backlight fade remains 750 ms. Routine settings saves are silent. Saving a channel or a name still shows a confirmation, and save failures still trigger an alert. Activity uses HEARD slot 2 with module version 1.1. The original C module remains at 1.0.
 
 For an NRFB that shipped with V0.05, use the `ufw-nrfb05` build target with the matching V0.05 stock file and loader patch. The V0.04 loader is incompatible. A CHIRP backup covers channels and settings only. If the radio fails before it can enter update mode, the programming cable cannot restore it. Review [backup options](../docs/DUMP.md) and [hardware recovery](../docs/TESTING.md) before testing.
-
-## Fresh Apple Silicon checkout
-
-Install the Xcode command line tools, Python 3.10 or later and Node.js. Run `sh rust/setup-mac.sh` once from the repository root. It downloads checksum-pinned builds of [pi32v2 Rust](https://github.com/jvitkauskas/pi32v2-rust/releases/tag/pi32v2-1.100.0-1) and [LLVM](https://github.com/jvitkauskas/pi32v2-llvm/releases/tag/pi32v2-23.1.6-2), the CPU simulator and upstream's pinned JieLi SDK libraries under the ignored `build/` directory. The bundled Rust compiler handles the Mac tests and the radio build.
