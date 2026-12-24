@@ -17,11 +17,10 @@ include Makefile
 # The linked regions include alignment and the keep area reserved by firmware.ld.
 LDFLAGS += --print-memory-usage
 FW_SHOW := rust11
-# A tag, distance and hash can overflow the 40-byte build field with -dirty.
-ifneq ($(findstring -dirty,$(FW_BUILD)),)
-FW_BUILD := $(shell git rev-parse --short=7 HEAD)-dirty$(if $(CFG_HEX),-c$(CFG_HEX))
-endif
-FW_BUILD := $(FW_BUILD)-r11
+# The system header has 40 bytes including the NUL. Tag names and commit
+# counts have variable length, so identify the revision by its hash.
+REVISION := $(shell git rev-parse --short=7 HEAD 2>/dev/null || echo dev)
+FW_BUILD := $(REVISION)$(findstring -dirty,$(FW_BUILD))$(if $(CFG_HEX),-c$(CFG_HEX))-r11
 $(BUILD)/src/main.o $(BUILD)/src/app/app.o $(BUILD)/src/app/program.o: rust/Makefile
 $(BUILD)/src/main.o $(BUILD)/src/app/app.o $(BUILD)/src/app/program.o: CFLAGS += -DDITOS_IDLE_MS=10
 $(BUILD)/src/app/version.o $(BUILD)/src/radio/txlock.o: rust/Makefile
