@@ -2,6 +2,8 @@
 
 DitOS is experimental firmware that shows the channel name and frequency together, even while scanning.
 
+**Spectrum Scan checked 90 frequencies per second** on a UV-5R Mini. A pass through 61 frequencies took [0.68 seconds on average](docs/ditos/performance.md#spectrum-scan).
+
 [Try the Mac simulator](rust/README.md#run-the-simulator-on-a-mac) · [Radio controls](rust/README.md#channel-controls) · [Hardware compatibility](#hardware-compatibility)
 
 <p>
@@ -16,6 +18,8 @@ DitOS is experimental firmware that shows the channel name and frequency togethe
 
 ## Performance
 
+**Stock scan speed.** [One commenter estimated 2–3 channels per second](https://www.reddit.com/r/Baofeng/comments/1pdvlrd/uv5r_mini_no_band_button/) in a discussion of Baofeng’s stock V0.27 firmware. We didn’t time the factory V0.05 firmware on our test radio.
+
 In the pi32v2 emulator, DitOS used **91.1% fewer CPU instructions in standby** than [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/tree/cd03b36985d2c42b927f810d2462e8544703b27f). Both builds checked for a signal every 10 ms.
 
 <p align="center">
@@ -24,7 +28,7 @@ In the pi32v2 emulator, DitOS used **91.1% fewer CPU instructions in standby** t
   <img src="docs/ditos/sweep.svg" width="272" alt="While scanning saved channels, DitOS used 1.4% fewer CPU instructions than Open UV-5R Mini (2,150,628 vs. 2,180,192).">
 </p>
 
-[Benchmark methodology](docs/ditos/performance.md)
+[Scan speed and CPU benchmarks](docs/ditos/performance.md)
 
 ## Hardware compatibility
 
